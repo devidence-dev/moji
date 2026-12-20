@@ -21,7 +21,7 @@ const NO_ACTIONS = Object.freeze({ actions: Object.freeze([]) });
  */
 function parseVariantDigit(character, variantCount) {
     if (typeof character !== 'string' || character.length !== 1) return null;
-    const code = character.charCodeAt(0);
+    const code = character.codePointAt(0);
     if (code < 49 || code > 57) return null;
     const index = code - 49;
     return index < variantCount ? index : null;
@@ -32,6 +32,9 @@ function parseVariantDigit(character, variantCount) {
  * Keeps only the active key session in memory and emits declarative actions.
  */
 export class HoldSession {
+    _pending = null;
+    _open = null;
+
     /**
      * @param {{
      *   holdDelayMs?: number,
@@ -41,8 +44,6 @@ export class HoldSession {
     constructor({ holdDelayMs = DEFAULT_HOLD_DELAY_MS, getVariants = defaultGetVariants } = {}) {
         this._holdDelayMs = holdDelayMs;
         this._getVariants = getVariants;
-        this._pending = null;
-        this._open = null;
         this._consumedKeys = new Set();
     }
 

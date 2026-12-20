@@ -3,6 +3,12 @@
  * All platform dependencies are injected so Node tests can verify ordering, timers, and cleanup.
  */
 export class AccentController {
+    _timerId = 0;
+    _timerToken = 0;
+    _resetGeneration = 0;
+    _enabled = false;
+    _destroyed = false;
+
     /**
      * @param {{
      *   createInputHook: (handlers: {
@@ -37,11 +43,6 @@ export class AccentController {
         this._session = session;
         this._picker = picker;
         this._timer = timer;
-        this._timerId = 0;
-        this._timerToken = 0;
-        this._resetGeneration = 0;
-        this._enabled = false;
-        this._destroyed = false;
 
         this._inputHook = createInputHook({
             onKeyEvent: (event) => this._onKeyEvent(event),

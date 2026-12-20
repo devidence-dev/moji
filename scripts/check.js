@@ -20,7 +20,8 @@ function javascriptFiles(path) {
     return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
         if (['.git', 'node_modules', 'dist'].includes(entry.name)) return [];
         const name = join(path, entry.name);
-        return entry.isDirectory() ? javascriptFiles(name) : name.endsWith('.js') ? [name] : [];
+        if (entry.isDirectory()) return javascriptFiles(name);
+        return name.endsWith('.js') ? [name] : [];
     });
 }
 for (const file of javascriptFiles('.')) {
