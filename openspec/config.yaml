@@ -1,0 +1,46 @@
+schema: spec-driven
+
+context: |
+  Write all OpenSpec artifacts, code, comments and project documentation in English,
+  regardless of the language used in the conversation. User replies may remain in Spanish.
+  Moji is a GNOME Shell extension for typing accented and special characters.
+  Target GNOME Shell 50 on Wayland. Check GNOME APIs against the target version's
+  source and GIR/typelibs, and claim compatibility only for verified environments.
+  Keep text input local. Never record typed text, transmit keystrokes, or persist input history.
+  Preserve normal typing, modifier shortcuts, input methods and focus. Bypass password
+  and sensitive fields and disable interception in locked sessions.
+  Keep input state and character mappings independent of GNOME presentation and platform
+  adapters. Prefer native GJS, St, Clutter, GSettings and GTK4/Libadwaita facilities.
+  Use small focused modules and no speculative abstractions or unnecessary dependencies.
+  Clean up hooks, signals, timers, overlays and transient input state on disable.
+  Node tests do not prove GNOME input or graphical correctness. Record manual checks
+  separately and leave unavailable checks pending.
+
+rules:
+  proposal:
+    - Keep proposals under 400 words and state what is out of scope.
+    - Identify affected capabilities and distinguish existing behavior from proposed additions.
+  specs:
+    - Describe observable behavior with concrete, testable scenarios.
+    - Cover ordinary typing, cancellation, focus changes, modifier keys, repeat and lifecycle cleanup as applicable.
+  design:
+    - Ground decisions in the existing implementation and document alternatives and trade-offs.
+    - Address keyboard delivery, text insertion, privacy, compatibility, focus and UI placement when relevant.
+  tasks:
+    - Keep each task small enough to implement and verify in one sitting.
+    - Every task states its verification; include relevant tests and documentation in its group.
+    - Mark steps requiring a real GNOME session or user interaction explicitly.
+    - End with integration validation using npm test, npm run check and npm run pack where applicable.
+
+operations:
+  apply:
+    guidance:
+      - Keep implementation, tests and documentation in English.
+      - Use Biome with cognitive complexity at most 15.
+      - Run npm test and npm run check after code changes; run npm run pack for installable changes.
+      - Report unavailable graphical checks and skipped schema validation explicitly.
+      - Do not commit, push or install the extension without an explicit user request.
+  archive:
+    guidance:
+      - Check that applicable automated validation passed on the current code.
+      - Report remaining manual checks and incomplete tasks before archiving.
