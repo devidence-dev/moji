@@ -19,7 +19,7 @@ Alternatives: stage `captured-event` (assumed not to receive keys sent to Waylan
 ### Insertion: `Main.inputMethod.commit()`
 Alternative: a virtual keyboard, which depends on the layout containing the character.
 
-Content purpose and hints are tracked from `vfunc_update_content_purpose` and `vfunc_update_content_hints`. Focus and both values must have been reported; otherwise keys pass through (assumed: clients report them for every focused field).
+Focus, content purpose and hints are read live from `Main.inputMethod` (`currentFocus`, `content_purpose`, `content_hints`); `notify::` signals end a session that becomes ineligible. Clutter only calls the `update_content_*` vfuncs on change, so they cannot seed this state. Mutter maps the Wayland PIN purpose to `NORMAL`.
 
 ### Deferred insertion
 The press of a supported character is consumed and the character committed on release or on the next key. Passing the press through would make the client auto-repeat it, and replacing it later needs surrounding-text deletion, which terminals do not support. Trade-off: the character appears on release.
@@ -30,7 +30,7 @@ Decide from the event's Unicode value (layout independent), modifiers, content p
 ### Structure
 - `src/core/characters.js`: variant map.
 - `src/core/holdSession.js`: state machine (idle, pending, open). Input: plain key, timer and focus events. Output: actions (consume or pass, commit text, show, move, hide, arm and cancel timer). No GNOME imports.
-- `src/core/eligibility.js`, `src/core/inputContext.js`: eligibility rules and tracked context.
+- `src/core/eligibility.js`, `src/core/inputContext.js`: eligibility rules and value mapping.
 - `src/platform/inputMethodHook.js`: hook, event translation, commit, cursor rectangle.
 - `src/ui/picker.js`: non-reactive `St` box added as top chrome; no grab, never takes focus.
 - `src/application/accentController.js`: runs actions, owns the GLib timeout, `destroy()` undoes everything.

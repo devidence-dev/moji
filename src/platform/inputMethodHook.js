@@ -1,4 +1,3 @@
-// Unverified GNOME 50 API: GI Clutter module and Shell ES module resource paths are not verified on this host.
 import Clutter from 'gi://Clutter';
 import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { InputMethod } from 'resource:///org/gnome/shell/misc/inputMethod.js';
@@ -6,14 +5,14 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { getInputSourceManager } from 'resource:///org/gnome/shell/ui/status/keyboard.js';
 import { isEligibleContext, isEligibleModifiers } from '../core/eligibility.js';
 import {
+    buildEligibilityContext,
     createPurposeMap,
-    InputContextTracker,
     mapModifiers,
     mapPickerDigit,
     normalizeCursorRect,
 } from '../core/inputContext.js';
 
-// Unverified GNOME 50 API: Clutter.InputContentPurpose enum member names.
+// Mutter has no Clutter.InputContentPurpose.PIN member (it maps the Wayland PIN purpose to NORMAL).
 const CONTENT_PURPOSE_NAMES = createPurposeMap([
     [Clutter.InputContentPurpose.NORMAL, 'normal'],
     [Clutter.InputContentPurpose.ALPHA, 'alpha'],
@@ -24,14 +23,12 @@ const CONTENT_PURPOSE_NAMES = createPurposeMap([
     [Clutter.InputContentPurpose.EMAIL, 'email'],
     [Clutter.InputContentPurpose.NAME, 'name'],
     [Clutter.InputContentPurpose.PASSWORD, 'password'],
-    [Clutter.InputContentPurpose.PIN, 'pin'],
     [Clutter.InputContentPurpose.DATE, 'date'],
     [Clutter.InputContentPurpose.TIME, 'time'],
     [Clutter.InputContentPurpose.DATETIME, 'datetime'],
     [Clutter.InputContentPurpose.TERMINAL, 'terminal'],
 ]);
 
-// Unverified GNOME 50 API: Clutter.InputContentHintFlags.HIDDEN_TEXT and SENSITIVE_DATA.
 const CONTENT_HINT_FLAGS = Object.freeze({
     hiddenText: Clutter.InputContentHintFlags.HIDDEN_TEXT,
     sensitiveData: Clutter.InputContentHintFlags.SENSITIVE_DATA,
@@ -42,7 +39,6 @@ const CONTEXT_MAPPINGS = Object.freeze({
     hintFlags: CONTENT_HINT_FLAGS,
 });
 
-// Unverified GNOME 50 API: Clutter.ModifierType bitmask member names.
 const MODIFIER_MASKS = Object.freeze({
     shift: Clutter.ModifierType.SHIFT_MASK,
     capsLock: Clutter.ModifierType.LOCK_MASK,
@@ -65,7 +61,6 @@ const MODIFIER_MASKS = Object.freeze({
     ]),
 });
 
-// Unverified GNOME 50 API: Clutter.KEY_* keysym constant names.
 const SPECIAL_KEY_NAMES = new Map([
     [Clutter.KEY_Escape, 'Escape'],
     [Clutter.KEY_Left, 'Left'],
@@ -78,7 +73,6 @@ const SPECIAL_KEY_NAMES = new Map([
     [Clutter.KEY_KP_Space, 'Space'],
 ]);
 
-// Unverified GNOME 50 API: Clutter.KEY_* modifier keysym constant names.
 const MODIFIER_KEY_SYMBOLS = new Set([
     Clutter.KEY_Shift_L,
     Clutter.KEY_Shift_R,
@@ -101,7 +95,6 @@ const MODIFIER_KEY_SYMBOLS = new Set([
 ]);
 
 function mapEventType(eventType) {
-    // Unverified GNOME 50 API: Clutter.EventType.KEY_PRESS and KEY_RELEASE.
     if (eventType === Clutter.EventType.KEY_PRESS) return 'press';
     if (eventType === Clutter.EventType.KEY_RELEASE) return 'release';
     return null;
@@ -110,25 +103,21 @@ function mapEventType(eventType) {
 function translateKeyEvent(event) {
     if (!event) return null;
 
-    // Unverified GNOME 50 API: Clutter.KeyEvent methods (type, get_key_code, get_key_symbol, get_state, get_flags).
     const type = mapEventType(event.type());
     if (!type) return null;
 
     const keyId = event.get_key_code();
     const keySymbol = event.get_key_symbol();
 
-    // Unverified GNOME 50 API: Clutter.keysym_to_unicode availability and return semantics.
     const unicode = Clutter.keysym_to_unicode(keySymbol);
     const character = unicode > 0 ? String.fromCodePoint(unicode) : null;
 
-    // Unverified GNOME 50 API: Clutter.EventFlags.FLAG_REPEATED availability.
     const isRepeat = (event.get_flags() & Clutter.EventFlags.FLAG_REPEATED) !== 0;
 
     return {
         type,
         keyId,
         character,
-        // Unverified Clutter assumption: get_key_code() uses XKB keycodes (evdev + 8), 10-18 for number row 1-9.
         pickerDigit: mapPickerDigit(keyId, character),
         specialKey: SPECIAL_KEY_NAMES.get(keySymbol) ?? null,
         isModifier: MODIFIER_KEY_SYMBOLS.has(keySymbol),
@@ -141,18 +130,10 @@ function createFilterKeyOverride(hook) {
     return (originalMethod) =>
         function (event) {
             if (this === Main.inputMethod && hook._onFilterKeyEvent(event)) {
-                // Unverified GNOME 50 API: returning true without notify_key_event drops the key event.
+                // Unverified at runtime: returning true without notify_key_event drops the key event.
                 return true;
             }
             return originalMethod.call(this, event);
-        };
-}
-
-function createFocusInOverride(hook) {
-    return (originalMethod) =>
-        function (focus) {
-            if (this === Main.inputMethod) hook._onFocusIn(focus);
-            return originalMethod.call(this, focus);
         };
 }
 
@@ -183,30 +164,17 @@ function createCursorLocationOverride(hook) {
         };
 }
 
-function createUpdateContentPurposeOverride(hook) {
-    return (originalMethod) =>
-        function (purpose) {
-            if (this === Main.inputMethod) hook._onUpdateContentPurpose(purpose);
-            return originalMethod.call(this, purpose);
-        };
-}
-
-function createUpdateContentHintsOverride(hook) {
-    return (originalMethod) =>
-        function (hints) {
-            if (this === Main.inputMethod) hook._onUpdateContentHints(hints);
-            return originalMethod.call(this, hints);
-        };
-}
-
 /**
  * Thin GNOME Shell InputMethod adapter.
- * Overrides InputMethod prototype vfuncs via InjectionManager, tracks raw Clutter content
- * purpose and hints, enforces context eligibility, commits text, tracks the latest cursor
- * rectangle, and restores everything on destroy().
+ * Overrides InputMethod prototype vfuncs via InjectionManager, reads live Clutter content
+ * purpose/hints and focus from Main.inputMethod, enforces context eligibility, commits text,
+ * tracks the latest cursor rectangle, and restores everything on destroy().
  */
 export class InputMethodHook {
     _injectionManager = null;
+    _inputMethod = null;
+    _purposeNotifyId = 0;
+    _hintsNotifyId = 0;
     _inputSourceManager = null;
     _sourceChangedId = 0;
     _cursorRect = null;
@@ -222,21 +190,18 @@ export class InputMethodHook {
      */
     constructor(handlers = {}) {
         this._handlers = handlers;
-        this._contextTracker = new InputContextTracker();
     }
 
     enable() {
         if (this._enabled) return;
 
-        // Unverified assumption: pre-existing focus state on enable() is unknown, so keys pass through
-        // until vfunc_focus_in and content purpose/hints updates are observed.
         this._injectionManager = new InjectionManager();
-        this._contextTracker.clear();
         this._cursorRect = null;
         this._contextWasEligible = false;
 
         try {
             this._installOverrides();
+            this._connectInputMethodSignals();
             this._connectInputSourceManager();
             this._enabled = true;
         } catch (error) {
@@ -252,7 +217,7 @@ export class InputMethodHook {
      */
     commit(text) {
         if (!this._enabled || typeof text !== 'string' || text.length === 0) return;
-        // Unverified GNOME 50 API: Main.inputMethod.commit(text) inserts Unicode directly in plain xkb mode.
+        // Unverified at runtime: Main.inputMethod.commit(text) inserts Unicode directly in plain xkb mode.
         Main.inputMethod.commit(text);
     }
 
@@ -278,27 +243,30 @@ export class InputMethodHook {
         this._sourceChangedId = 0;
         this._inputSourceManager = null;
 
+        if (this._inputMethod) {
+            if (this._purposeNotifyId) this._inputMethod.disconnect(this._purposeNotifyId);
+            if (this._hintsNotifyId) this._inputMethod.disconnect(this._hintsNotifyId);
+        }
+        this._purposeNotifyId = 0;
+        this._hintsNotifyId = 0;
+        this._inputMethod = null;
+
         if (this._injectionManager) {
             this._injectionManager.clear();
             this._injectionManager = null;
         }
 
-        this._contextTracker.clear();
         this._cursorRect = null;
         this._contextWasEligible = false;
     }
 
     _installOverrides() {
-        // Unverified GNOME 50 API: InputMethod.prototype vfunc names and InjectionManager override support.
-        // Unverified assumption: Mutter reports raw Clutter purpose and hints via vfunc_update_content_purpose
-        // and vfunc_update_content_hints (either before or after vfunc_focus_in); unreported values stay unknown
-        // so keys pass through rather than assuming normal defaults.
+        // Unverified at runtime: InjectionManager vfunc overrides on Main.inputMethod in a running Shell.
         this._injectionManager.overrideMethod(
             InputMethod.prototype,
             'vfunc_filter_key_event',
             createFilterKeyOverride(this),
         );
-        this._injectionManager.overrideMethod(InputMethod.prototype, 'vfunc_focus_in', createFocusInOverride(this));
         this._injectionManager.overrideMethod(InputMethod.prototype, 'vfunc_focus_out', createFocusOutOverride(this));
         this._injectionManager.overrideMethod(InputMethod.prototype, 'vfunc_reset', createResetOverride(this));
         this._injectionManager.overrideMethod(
@@ -306,39 +274,26 @@ export class InputMethodHook {
             'vfunc_set_cursor_location',
             createCursorLocationOverride(this),
         );
-        this._injectionManager.overrideMethod(
-            InputMethod.prototype,
-            'vfunc_update_content_purpose',
-            createUpdateContentPurposeOverride(this),
-        );
-        this._injectionManager.overrideMethod(
-            InputMethod.prototype,
-            'vfunc_update_content_hints',
-            createUpdateContentHintsOverride(this),
-        );
+    }
+
+    _connectInputMethodSignals() {
+        this._inputMethod = Main.inputMethod;
+        this._purposeNotifyId = this._inputMethod.connect('notify::content-purpose', () => {
+            this._resetIfIneligible();
+        });
+        this._hintsNotifyId = this._inputMethod.connect('notify::content-hints', () => {
+            this._resetIfIneligible();
+        });
     }
 
     _connectInputSourceManager() {
-        // Unverified GNOME 50 API: getInputSourceManager() and 'current-source-changed' signal.
         this._inputSourceManager = getInputSourceManager();
         this._sourceChangedId = this._inputSourceManager.connect('current-source-changed', () => {
             this._onReset();
         });
     }
 
-    _onFocusIn(focus) {
-        const { previousFocusLost, focusChanged } = this._contextTracker.focusIn(focus);
-        if (previousFocusLost) {
-            this._handlers.onFocusOut?.();
-        }
-        if (focusChanged) {
-            this._cursorRect = null;
-            this._contextWasEligible = false;
-        }
-    }
-
     _onFocusOut() {
-        this._contextTracker.focusOut();
         this._cursorRect = null;
         this._contextWasEligible = false;
         this._handlers.onFocusOut?.();
@@ -350,18 +305,7 @@ export class InputMethodHook {
     }
 
     _onCursorLocation(rect) {
-        // Unverified GNOME 50 API: vfunc_set_cursor_location rect shape (Graphene.Rect vs flat x/y/width/height).
         this._cursorRect = normalizeCursorRect(rect);
-    }
-
-    _onUpdateContentPurpose(purpose) {
-        this._contextTracker.updateContentPurpose(purpose);
-        this._resetIfIneligible();
-    }
-
-    _onUpdateContentHints(hints) {
-        this._contextTracker.updateContentHints(hints);
-        this._resetIfIneligible();
     }
 
     _resetIfIneligible() {
@@ -388,12 +332,15 @@ export class InputMethodHook {
     }
 
     _isEligible() {
-        // Unverified GNOME 50 API: Main.sessionMode.isLocked and inputSourceManager.currentSource.type.
+        if (!Main.inputMethod) return false;
         const currentSource = this._inputSourceManager.currentSource;
-        const context = this._contextTracker.toEligibilityContext(
+        const context = buildEligibilityContext(
             {
+                hasFocus: Boolean(Main.inputMethod.currentFocus),
                 sessionLocked: Main.sessionMode.isLocked,
                 inputSourceType: currentSource ? currentSource.type : null,
+                rawPurpose: Main.inputMethod.content_purpose,
+                rawHints: Main.inputMethod.content_hints,
             },
             CONTEXT_MAPPINGS,
         );

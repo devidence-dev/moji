@@ -1,4 +1,3 @@
-// Unverified GNOME 50 API: GI Clutter/St modules and Shell Main module resource path.
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -73,7 +72,6 @@ function computePickerPosition(cursorRect, pickerWidth, pickerHeight, monitors, 
 }
 
 function createVariantItem(variant, index) {
-    // Unverified GNOME 50 API: St.BoxLayout orientation property and Clutter.Orientation.VERTICAL.
     const item = new St.BoxLayout({
         orientation: Clutter.Orientation.VERTICAL,
         style_class: ITEM_STYLE_CLASS,
@@ -82,7 +80,6 @@ function createVariantItem(variant, index) {
         track_hover: false,
     });
 
-    // Unverified GNOME 50 API: St.Label constructor properties and Clutter.ActorAlign.CENTER.
     const charLabel = new St.Label({
         style_class: CHAR_STYLE_CLASS,
         text: variant,
@@ -155,7 +152,6 @@ export class AccentPicker {
         this._selectedIndex = -1;
 
         if (!this._container) return;
-        // Unverified GNOME 50 API: Main.layoutManager.removeChrome removes an actor added via addTopChrome.
         Main.layoutManager.removeChrome(this._container);
         this._container.destroy();
         this._container = null;
@@ -164,7 +160,6 @@ export class AccentPicker {
     _ensureContainer() {
         if (this._container) return;
 
-        // Unverified GNOME 50 API: St.BoxLayout orientation property and Clutter.Orientation.HORIZONTAL.
         this._container = new St.BoxLayout({
             orientation: Clutter.Orientation.HORIZONTAL,
             style_class: PICKER_STYLE_CLASS,
@@ -174,11 +169,8 @@ export class AccentPicker {
             visible: false,
         });
 
-        // Unverified GNOME 50 API: Main.layoutManager.addTopChrome with affectsInputRegion: false
-        // keeps the overlay above windows without intercepting input or taking focus.
-        Main.layoutManager.addTopChrome(this._container, {
-            affectsInputRegion: false,
-        });
+        // Unverified at runtime: non-reactive top chrome stays above windows without intercepting input or taking focus.
+        Main.layoutManager.addTopChrome(this._container);
     }
 
     _rebuildItems(variants) {
@@ -193,19 +185,16 @@ export class AccentPicker {
     _clearItems() {
         this._items = [];
         this._selectedIndex = -1;
-        // Unverified GNOME 50 API: Clutter.Actor.destroy_all_children clears child actors.
         this._container.destroy_all_children();
     }
 
     _applySelection(selectedIndex) {
         if (this._selectedIndex >= 0 && this._selectedIndex < this._items.length) {
-            // Unverified GNOME 50 API: St.Widget.remove_style_class_name.
             this._items[this._selectedIndex].remove_style_class_name(SELECTED_ITEM_STYLE_CLASS);
         }
 
         if (selectedIndex >= 0 && selectedIndex < this._items.length) {
             this._selectedIndex = selectedIndex;
-            // Unverified GNOME 50 API: St.Widget.add_style_class_name.
             this._items[selectedIndex].add_style_class_name(SELECTED_ITEM_STYLE_CLASS);
         } else {
             this._selectedIndex = -1;
@@ -213,9 +202,7 @@ export class AccentPicker {
     }
 
     _positionAt(cursorRect) {
-        // Unverified GNOME 50 API: Clutter.Actor.get_preferred_size returns [minW, minH, natW, natH].
         const [, , width, height] = this._container.get_preferred_size();
-        // Unverified GNOME 50 API: Main.layoutManager.monitors and Main.layoutManager.primaryMonitor geometry shape.
         const { x, y } = computePickerPosition(
             cursorRect,
             width,
@@ -223,7 +210,6 @@ export class AccentPicker {
             Main.layoutManager.monitors,
             Main.layoutManager.primaryMonitor,
         );
-        // Unverified GNOME 50 API: Clutter.Actor.set_position sets stage coordinates in pixels.
         this._container.set_position(x, y);
     }
 }
