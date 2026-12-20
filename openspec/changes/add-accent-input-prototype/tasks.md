@@ -1,0 +1,22 @@
+# Tasks
+
+## 1. Core
+
+- [x] 1.1 Add `src/core/characters.js` with the Spanish variants and uppercase forms; verify with `npm test`.
+- [x] 1.2 Add `src/core/holdSession.js` with tests for tap, rollover, hold, selection, Escape, other key, consumed releases, repeats, focus loss and reset; verify with `npm test`.
+
+## 2. Input adapter
+
+- [x] 2.1 Add `src/platform/inputMethodHook.js` (override, eligibility, commit, cursor rectangle, full restore); put pure eligibility logic where `npm test` covers it; verify `npm test` and `npm run check`.
+- [ ] 2.2 (GNOME session) Verify key consumption, commit and password bypass on GNOME 50; record results in `tests/MANUAL.md`.
+
+## 3. Picker and integration
+
+- [ ] 3.1 Add `src/ui/picker.js` and picker styles in `stylesheet.css`; verify `npm run check`.
+- [ ] 3.2 Add `src/application/accentController.js` and wire it in `extension.js` enable/disable, with timer and cleanup tests where Node can run them; verify `npm test`.
+- [ ] 3.3 Update `README.md`, `docs/architecture.md` and `tests/MANUAL.md` (every spec scenario as a pending check, unsupported applications); verify by review.
+
+## 4. Integration validation
+
+- [ ] 4.1 Run `npm test`, `npm run check`, `npm run lint` and `npm run pack`; confirm the archive contains `src/`.
+- [ ] 4.2 (GNOME session, user) Run the manual checks in `tests/MANUAL.md`.

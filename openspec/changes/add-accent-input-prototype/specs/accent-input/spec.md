@@ -1,0 +1,88 @@
+# Spec Delta
+
+## Purpose
+
+Lets users type accented and special characters by holding a key, without disturbing ordinary typing.
+
+## ADDED Requirements
+
+### Requirement: Quick taps type normally
+The system SHALL insert a supported character once, in typed order, when its key is released or another key is pressed before the hold delay (500 ms) elapses.
+
+#### Scenario: Tap
+- **WHEN** the user presses and releases `a` within the delay
+- **THEN** exactly one `a` is inserted and no picker appears
+
+#### Scenario: Rapid rollover typing
+- **WHEN** the user presses `n`, then `o` before releasing `n`
+- **THEN** the text reads `no`
+
+#### Scenario: Unsupported key
+- **WHEN** the user presses or holds a key without variants
+- **THEN** the key behaves as without the extension, including auto-repeat
+
+### Requirement: Holding opens the picker
+The system SHALL show the variants of a supported character when its key is held for the delay, keep the picker open after release, and insert nothing until the session ends.
+
+#### Scenario: Hold lowercase
+- **WHEN** the user holds `u`
+- **THEN** a picker offers `ú` and `ü` and no repeated `u` is inserted
+
+#### Scenario: Uppercase
+- **WHEN** the user holds `N` with Shift or Caps Lock
+- **THEN** the picker offers `Ñ`
+
+#### Scenario: Punctuation
+- **WHEN** the user holds `?` or `!`
+- **THEN** the picker offers `¿` or `¡` respectively
+
+### Requirement: Selection and cancellation
+While the picker is open, the system SHALL let the user select a variant with its number, or move with Left/Right and confirm with Enter or Space, and SHALL consume those keys.
+
+#### Scenario: Number selection
+- **WHEN** the picker for `e` is open and the user presses `1`
+- **THEN** `é` is inserted, the picker closes and no `1` is typed
+
+#### Scenario: Escape
+- **WHEN** the user presses Escape
+- **THEN** the plain character is inserted and the picker closes
+
+#### Scenario: Typing continues
+- **WHEN** the user presses any other key
+- **THEN** the plain character is inserted, the picker closes and that key is processed normally
+
+### Requirement: Shortcuts and input methods are preserved
+The system SHALL NOT intercept keys pressed with Ctrl, Alt, Super or AltGr-level shortcuts, nor any key while a non-keyboard-layout input method is active.
+
+#### Scenario: Shortcut
+- **WHEN** the user holds Ctrl+A
+- **THEN** the application receives the shortcut unchanged
+
+#### Scenario: Composing input method
+- **WHEN** the active input source is an input method engine
+- **THEN** the extension intercepts nothing
+
+#### Scenario: Character produced with AltGr
+- **WHEN** AltGr produces a character without variants
+- **THEN** it is typed normally
+
+### Requirement: Sensitive and unfocused contexts are bypassed
+The system SHALL NOT intercept keys in password, PIN or sensitive fields, in locked sessions, or without a focused input-method text field.
+
+#### Scenario: Password field
+- **WHEN** the user holds `a` in a password field
+- **THEN** the key behaves as without the extension
+
+### Requirement: Focus loss discards the session
+The system SHALL close the picker and insert nothing when the text field loses focus or is reset.
+
+#### Scenario: Window switch
+- **WHEN** focus moves to another window while the picker is open
+- **THEN** the picker closes and no character is inserted anywhere
+
+### Requirement: Privacy and cleanup
+The system SHALL NOT log, store or transmit typed text, and SHALL remove its hooks, timers and picker when disabled.
+
+#### Scenario: Disable while open
+- **WHEN** the extension is disabled with the picker open
+- **THEN** the picker disappears and typing behaves as before the extension was enabled
