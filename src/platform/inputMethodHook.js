@@ -5,12 +5,7 @@ import { InputMethod } from 'resource:///org/gnome/shell/misc/inputMethod.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { getInputSourceManager } from 'resource:///org/gnome/shell/ui/status/keyboard.js';
 import { isEligibleContext, isEligibleModifiers } from '../core/eligibility.js';
-import {
-    createPurposeMap,
-    InputContextTracker,
-    mapModifiers,
-    normalizeCursorRect,
-} from '../core/inputContext.js';
+import { createPurposeMap, InputContextTracker, mapModifiers, normalizeCursorRect } from '../core/inputContext.js';
 
 // Unverified GNOME 50 API: Clutter.InputContentPurpose enum member names.
 const CONTENT_PURPOSE_NAMES = createPurposeMap([
