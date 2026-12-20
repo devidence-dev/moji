@@ -81,6 +81,7 @@ Every scenario from `openspec/changes/add-accent-input-prototype/specs/accent-in
 | Enable and disable repeatedly without Shell errors or warnings in `journalctl`                                                       | Pending |
 | Open the native GTK4/Libadwaita preferences window                                                                                   | Pending |
 | Verify key consumption, `Main.inputMethod.commit()`, and password bypass on GNOME 50 (task 2.2 spike)                                | Pending |
+| Shift+number: open picker on US layout, hold Shift+1 (variant selected, no new session); check AZERTY-like and `Ctrl+1` pass-through | Pending |
 | After committing a character, typing the next one quickly is not lost due to a client input method reset (test in GTK, VTE, Firefox) | Pending |
 | Picker appears near the text cursor, clamped to the active monitor (including multi-monitor and near screen edges)                   | Pending |
 | Picker falls back to the bottom centre of the primary monitor when no cursor rectangle is reported                                   | Pending |

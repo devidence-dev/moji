@@ -8,6 +8,7 @@ import {
     mapContentHints,
     mapContentPurpose,
     mapModifiers,
+    mapPickerDigit,
     normalizeCursorRect,
 } from '../src/core/inputContext.js';
 
@@ -219,6 +220,40 @@ test('normalizeCursorRect supports Graphene.Rect and flat shapes and rejects inv
     assert.equal(normalizeCursorRect(undefined), null);
     assert.equal(normalizeCursorRect({ x: Number.NaN, y: 0, width: 1, height: 1 }), null);
     assert.equal(normalizeCursorRect({ x: 0, y: 0, width: Number.POSITIVE_INFINITY, height: 1 }), null);
+});
+
+test('mapPickerDigit maps physical XKB number-row keycodes 10-18 regardless of Shift or layout character', () => {
+    const usShifted = ['!', '@', '#', '$', '%', '^', '&', '*', '('];
+    const azertyUnshifted = ['&', 'é', '"', "'", '(', '-', 'è', '_', 'ç'];
+
+    for (let digit = 1; digit <= 9; digit++) {
+        const keyCode = digit + 9;
+        assert.equal(mapPickerDigit(keyCode, String(digit)), digit);
+        assert.equal(mapPickerDigit(keyCode, usShifted[digit - 1]), digit);
+        assert.equal(mapPickerDigit(keyCode, azertyUnshifted[digit - 1]), digit);
+        assert.equal(mapPickerDigit(keyCode, null), digit);
+    }
+
+    // Physical number-row keycode wins even if character is a different ASCII digit.
+    assert.equal(mapPickerDigit(11, '1'), 2);
+});
+
+test('mapPickerDigit preserves keypad digits and returns null for non-digit keys', () => {
+    const keypadKeyCodes = [87, 88, 89, 83, 84, 85, 79, 80, 81];
+    for (let digit = 1; digit <= 9; digit++) {
+        assert.equal(mapPickerDigit(keypadKeyCodes[digit - 1], String(digit)), digit);
+    }
+
+    assert.equal(mapPickerDigit(9, null), null);
+    assert.equal(mapPickerDigit(19, '0'), null);
+    assert.equal(mapPickerDigit(19, ')'), null);
+    assert.equal(mapPickerDigit(90, '0'), null);
+    assert.equal(mapPickerDigit(87, null), null);
+    assert.equal(mapPickerDigit(38, 'a'), null);
+    assert.equal(mapPickerDigit(null, '3'), 3);
+    assert.equal(mapPickerDigit(undefined, '10'), null);
+    assert.equal(mapPickerDigit(10.5, '!'), null);
+    assert.equal(mapPickerDigit('10', '!'), null);
 });
 
 test('InputContextTracker starts unsure and requires both purpose and hints after focus_in', () => {
