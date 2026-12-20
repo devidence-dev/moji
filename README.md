@@ -9,6 +9,7 @@ Moji is a GNOME Shell extension for Wayland, inspired by [QuickAccent](https://g
 Spanish accent-input prototype targeting GNOME Shell 50 on Wayland.
 
 Implemented:
+
 - Press-and-hold Spanish accent variants: `a` (`á`), `e` (`é`), `i` (`í`), `o` (`ó`), `u` (`ú`, `ü`), `n` (`ñ`), `?` (`¿`), `!` (`¡`), and uppercase forms (`Á`, `É`, `Í`, `Ó`, `Ú`, `Ü`, `Ñ`).
 - Quick taps insert the plain character on release (or when the next key is pressed during rapid rollover).
 - Holding a supported key for 500 ms opens a non-reactive accent picker near the text cursor (or at the bottom centre of the primary monitor as a fallback).
@@ -63,7 +64,7 @@ npm run pack
 
 The project uses OpenSpec for proposals, designs, specifications and implementation tasks. See [architecture](docs/architecture.md), [project conventions](openspec/config.yaml) and [manual checks](tests/MANUAL.md).
 
-CI and releases use the reusable GNOME extension workflows from [devidence-dev/workflows](https://github.com/devidence-dev/workflows). The SonarCloud job can be enabled after the project is provisioned.
+CI and releases use the reusable GNOME extension workflows from [devidence-dev/workflows](https://github.com/devidence-dev/workflows). The SonarCloud job is enabled in CI.
 
 ## License
 

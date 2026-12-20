@@ -12,7 +12,6 @@ jobs:
         uses: devidence-dev/workflows/.github/workflows/ci-gnome-extension.yml@v2
         with:
             run_glsl: false
-            run_sonar: false
         permissions:
             contents: read
             id-token: write
