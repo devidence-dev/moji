@@ -1,1 +1,41 @@
-/* Moji Shell styles will be scoped to the accent picker. */
+/* Scoped styles for the Moji accent picker overlay. */
+
+.moji-picker {
+    background-color: rgba(30, 30, 30, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 6px;
+    spacing: 4px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.moji-picker-item {
+    min-width: 34px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    spacing: 2px;
+}
+
+.moji-picker-item-selected {
+    background-color: rgba(53, 132, 228, 0.9);
+    color: #ffffff;
+}
+
+.moji-picker-char {
+    font-size: 16pt;
+    font-weight: bold;
+    color: #f6f5f4;
+}
+
+.moji-picker-index {
+    font-size: 8pt;
+    color: rgba(246, 245, 244, 0.65);
+}
+
+.moji-picker-item-selected .moji-picker-char {
+    color: #ffffff;
+}
+
+.moji-picker-item-selected .moji-picker-index {
+    color: rgba(255, 255, 255, 0.9);
+}
