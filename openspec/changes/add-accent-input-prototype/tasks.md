@@ -12,9 +12,9 @@
 
 ## 3. Picker and integration
 
-- [ ] 3.1 Add `src/ui/picker.js` and picker styles in `stylesheet.css`; verify `npm run check`.
-- [ ] 3.2 Add `src/application/accentController.js` and wire it in `extension.js` enable/disable, with timer and cleanup tests where Node can run them; verify `npm test`.
-- [ ] 3.3 Update `README.md`, `docs/architecture.md` and `tests/MANUAL.md` (every spec scenario as a pending check, unsupported applications); verify by review.
+- [x] 3.1 Add `src/ui/picker.js` and picker styles in `stylesheet.css`; verify `npm run check`.
+- [x] 3.2 Add `src/application/accentController.js` and wire it in `extension.js` enable/disable, with timer and cleanup tests where Node can run them; verify `npm test`.
+- [x] 3.3 Update `README.md`, `docs/architecture.md` and `tests/MANUAL.md` (every spec scenario as a pending check, unsupported applications); verify by review.
 
 ## 4. Integration validation
 

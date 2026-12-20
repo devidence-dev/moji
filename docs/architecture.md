@@ -1,15 +1,27 @@
 # Architecture
 
-Moji follows the project organization used by Mirx.
+Moji follows a thin-adapter layout separating pure input state from GNOME Shell integration.
 
-- `extension.js` owns the GNOME Shell lifecycle and composes components.
-- `prefs.js` defines native GTK4/Libadwaita preferences.
-- `src/core/` contains platform-independent character mappings and selection state.
-- `src/application/` coordinates accent input sessions.
-- `src/platform/` adapts GNOME input methods, settings and platform services.
-- `src/ui/` owns the native Shell picker presentation.
-- `schemas/` contains GSettings schemas.
-- `scripts/` and `tests/` support Node.js validation and reproducible packaging.
-- `openspec/` tracks proposed changes and durable behavior requirements.
+## Modules
 
-The input path is the first technical unknown. Investigate GNOME Shell 50's input method, validate key delivery and Unicode insertion on a real Wayland session, and document the limits before expanding the picker.
+- `extension.js`: owns the GNOME Shell lifecycle (`enable`/`disable`), loads settings, constructs the `GLib` timeout adapter, and wires `AccentController` with `InputMethodHook`, `HoldSession`, and `AccentPicker`.
+- `prefs.js`: defines the native GTK4/Libadwaita preferences placeholder.
+- `src/core/`: platform-independent domain logic with no GNOME (`gi://` or `resource://`) imports:
+  - `characters.js`: Spanish base-to-variant lookup map (lowercase, uppercase, `?`, `!`).
+  - `holdSession.js`: pure press-and-hold state machine (`idle`, `pending`, `open`) that consumes plain translated key, timer, focus-out, and reset events and emits ordered declarative actions (`armTimer`, `cancelTimer`, `commit`, `show`, `move`, `hide`).
+  - `eligibility.js`: fail-closed context and modifier eligibility rules.
+  - `inputContext.js`: pure Clutter purpose/hints/modifier bitmask mappers, cursor rectangle normalization, and focus/content-type tracking.
+- `src/platform/inputMethodHook.js`: GNOME Shell `InputMethod` prototype adapter using `InjectionManager`. Overrides `vfunc_filter_key_event`, `vfunc_focus_in`, `vfunc_focus_out`, `vfunc_reset`, `vfunc_set_cursor_location`, `vfunc_update_content_purpose`, and `vfunc_update_content_hints`; tracks the active input source type (`xkb` only); commits Unicode text via `Main.inputMethod.commit()`; and restores all overrides and signals on `destroy()`.
+- `src/ui/picker.js` and `stylesheet.css`: non-reactive `St.BoxLayout` overlay added via `Main.layoutManager.addTopChrome(..., { affectsInputRegion: false })`. Never grabs input or takes focus. Renders numbered variants with the selected variant highlighted, positioned next to the last reported cursor rectangle clamped to its monitor, with a fallback to the bottom centre of the primary monitor.
+- `src/application/accentController.js`: connects `InputMethodHook`, `HoldSession`, `AccentPicker`, and the single timeout adapter through constructor injection so Node tests can verify action ordering, commit-before-return, timer invariants, and `destroy()` cleanup.
+- `schemas/`: GSettings schema definitions.
+- `scripts/` and `tests/`: Node.js syntax/metadata checks, unit tests (`node:test`), reproducible packaging, and manual GNOME 50 verification checklists.
+- `openspec/`: change proposals, designs, specs, and task lists.
+
+## Key Design Decisions and Limits
+
+- **Deferred insertion**: Pressing a supported key is consumed and committed on release or on the next key press so Wayland clients do not auto-repeat the character while it is held.
+- **Fail-closed interception**: Unknown, unfocused, locked, sensitive (`password`, `pin`, `HIDDEN_TEXT`, `SENSITIVE_DATA`), or non-`xkb` contexts pass keys through untouched.
+- **Privacy**: Only the single active key session is kept in memory. Typed characters and key codes are never logged, stored, or transmitted, and picker child labels are destroyed when hidden.
+- **Unsupported clients**: Applications without Wayland text-input / Shell input-method support (such as XWayland apps, Electron apps without Wayland IME enabled, and games) bypass the hook and keep normal typing.
+- **Verification status**: GNOME Shell 50 API assumptions in `extension.js`, `src/platform/inputMethodHook.js`, and `src/ui/picker.js` are unverified locally and remain pending manual checks in `tests/MANUAL.md`.
