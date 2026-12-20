@@ -226,8 +226,8 @@ export function normalizeCursorRect(rect) {
     return { x, y, width, height };
 }
 
-// Unverified Clutter assumption: Clutter.KeyEvent.get_key_code() returns XKB keycodes (evdev + 8),
-// where physical number-row keys 1-9 are 10-18 (evdev KEY_1=2 .. KEY_9=10).
+// Clutter.Event.get_key_code() returns XKB keycodes (evdev + 8), where physical
+// number-row keys 1-9 are 10-18 (evdev KEY_1=2 .. KEY_9=10).
 const NUMBER_ROW_FIRST_KEYCODE = 10;
 const NUMBER_ROW_LAST_KEYCODE = 18;
 
@@ -261,119 +261,4 @@ export function mapPickerDigit(keyCode, character = null) {
     }
 
     return null;
-}
-
-/**
- * Tracks focus along with the latest raw Clutter content purpose and hints.
- *
- * Unreported values stay null (unknown) rather than defaulting to normal/none, so
- * eligibility fails closed and passes keys through whenever the state is unsure.
- */
-export class InputContextTracker {
-    _focus = null;
-    _rawPurpose = null;
-    _rawHints = null;
-
-    /**
-     * Records a focus-in transition.
-     *
-     * Preserves purpose and hints reported while unfocused (when updates arrive before focus_in),
-     * keeps existing state on duplicate focus_in for the same focus, and clears stale values to
-     * unknown (never to a normal default) when switching directly from a different focus.
-     *
-     * @param {object | null} [focus]
-     * @returns {{ previousFocusLost: boolean, focusChanged: boolean }}
-     */
-    focusIn(focus = null) {
-        if (!focus) {
-            const previousFocusLost = this._focus !== null;
-            this.focusOut();
-            return { previousFocusLost, focusChanged: previousFocusLost };
-        }
-
-        const focusChanged = this._focus !== focus;
-        const previousFocusLost = this._focus !== null && focusChanged;
-        if (previousFocusLost) {
-            this._rawPurpose = null;
-            this._rawHints = null;
-        }
-        this._focus = focus;
-        return { previousFocusLost, focusChanged };
-    }
-
-    /**
-     * Records a focus-out transition and clears tracked focus, purpose, and hints to unknown.
-     */
-    focusOut() {
-        this._focus = null;
-        this._rawPurpose = null;
-        this._rawHints = null;
-    }
-
-    /**
-     * Records the latest raw Clutter content purpose value.
-     *
-     * @param {unknown} rawPurpose
-     */
-    updateContentPurpose(rawPurpose) {
-        this._rawPurpose = typeof rawPurpose === 'number' && Number.isInteger(rawPurpose) ? rawPurpose : null;
-    }
-
-    /**
-     * Records the latest raw Clutter content hints bitmask.
-     *
-     * @param {unknown} rawHints
-     */
-    updateContentHints(rawHints) {
-        this._rawHints = isNonNegativeInteger(rawHints) ? rawHints : null;
-    }
-
-    /**
-     * Clears all tracked state (used on enable/destroy).
-     */
-    clear() {
-        this.focusOut();
-    }
-
-    /**
-     * Returns whether an input focus is currently active.
-     *
-     * @returns {boolean}
-     */
-    hasFocus() {
-        return this._focus !== null;
-    }
-
-    /**
-     * Returns a snapshot of tracked focus and raw purpose/hints values.
-     *
-     * @returns {{ hasFocus: boolean, rawPurpose: number | null, rawHints: number | null }}
-     */
-    getSnapshot() {
-        return {
-            hasFocus: this._focus !== null,
-            rawPurpose: this._rawPurpose,
-            rawHints: this._rawHints,
-        };
-    }
-
-    /**
-     * Builds a normalized eligibility context from tracked state and runtime session metadata.
-     *
-     * @param {{ sessionLocked?: unknown, inputSourceType?: unknown }} runtime
-     * @param {{
-     *   purposeMap: Map<number, string>,
-     *   hintFlags: { hiddenText: number, sensitiveData: number },
-     * }} mappings
-     */
-    toEligibilityContext(runtime, mappings) {
-        return buildEligibilityContext(
-            {
-                ...this.getSnapshot(),
-                sessionLocked: runtime?.sessionLocked,
-                inputSourceType: runtime?.inputSourceType,
-            },
-            mappings,
-        );
-    }
 }

@@ -4,7 +4,6 @@ import { isEligibleContext, isEligibleModifiers } from '../src/core/eligibility.
 import {
     buildEligibilityContext,
     createPurposeMap,
-    InputContextTracker,
     mapContentHints,
     mapContentPurpose,
     mapModifiers,
@@ -17,8 +16,7 @@ const PURPOSE = Object.freeze({
     ALPHA: 1,
     EMAIL: 6,
     PASSWORD: 8,
-    PIN: 9,
-    TERMINAL: 13,
+    TERMINAL: 12,
 });
 
 const HINTS = Object.freeze({
@@ -54,7 +52,6 @@ const PURPOSE_MAP = createPurposeMap([
     [PURPOSE.ALPHA, 'alpha'],
     [PURPOSE.EMAIL, 'email'],
     [PURPOSE.PASSWORD, 'password'],
-    [PURPOSE.PIN, 'pin'],
     [PURPOSE.TERMINAL, 'terminal'],
 ]);
 
@@ -82,15 +79,6 @@ const MODIFIER_MASKS = Object.freeze({
     mod3: MOD.MOD3,
     ignored: Object.freeze([MOD.BUTTON1, MOD.BUTTON2, MOD.BUTTON3, MOD.BUTTON4, MOD.BUTTON5, MOD.RELEASE]),
 });
-
-const UNLOCKED_XKB = Object.freeze({
-    sessionLocked: false,
-    inputSourceType: 'xkb',
-});
-
-function isTrackerEligible(tracker, runtime = UNLOCKED_XKB) {
-    return isEligibleContext(tracker.toEligibilityContext(runtime, CONTEXT_MAPPINGS));
-}
 
 test('createPurposeMap validates numeric entries and throws loudly on missing constants', () => {
     assert.equal(PURPOSE_MAP.get(PURPOSE.NORMAL), 'normal');
@@ -201,6 +189,51 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
         ),
         false,
     );
+    assert.equal(
+        isEligibleContext(
+            buildEligibilityContext(
+                {
+                    hasFocus: false,
+                    sessionLocked: false,
+                    inputSourceType: 'xkb',
+                    rawPurpose: PURPOSE.NORMAL,
+                    rawHints: HINTS.NONE,
+                },
+                CONTEXT_MAPPINGS,
+            ),
+        ),
+        false,
+    );
+    assert.equal(
+        isEligibleContext(
+            buildEligibilityContext(
+                {
+                    hasFocus: true,
+                    sessionLocked: false,
+                    inputSourceType: 'xkb',
+                    rawPurpose: PURPOSE.PASSWORD,
+                    rawHints: HINTS.NONE,
+                },
+                CONTEXT_MAPPINGS,
+            ),
+        ),
+        false,
+    );
+    assert.equal(
+        isEligibleContext(
+            buildEligibilityContext(
+                {
+                    hasFocus: true,
+                    sessionLocked: false,
+                    inputSourceType: 'xkb',
+                    rawPurpose: PURPOSE.NORMAL,
+                    rawHints: HINTS.HIDDEN_TEXT,
+                },
+                CONTEXT_MAPPINGS,
+            ),
+        ),
+        false,
+    );
 });
 
 test('normalizeCursorRect supports Graphene.Rect and flat shapes and rejects invalid rects', () => {
@@ -254,150 +287,4 @@ test('mapPickerDigit preserves keypad digits and returns null for non-digit keys
     assert.equal(mapPickerDigit(undefined, '10'), null);
     assert.equal(mapPickerDigit(10.5, '!'), null);
     assert.equal(mapPickerDigit('10', '!'), null);
-});
-
-test('InputContextTracker starts unsure and requires both purpose and hints after focus_in', () => {
-    const tracker = new InputContextTracker();
-    const focus = { id: 'entry-1' };
-
-    assert.equal(tracker.hasFocus(), false);
-    assert.equal(isTrackerEligible(tracker), false);
-
-    assert.deepEqual(tracker.focusIn(focus), { previousFocusLost: false, focusChanged: true });
-    assert.equal(tracker.hasFocus(), true);
-    assert.equal(isTrackerEligible(tracker), false);
-
-    tracker.updateContentPurpose(PURPOSE.NORMAL);
-    assert.equal(isTrackerEligible(tracker), false);
-
-    tracker.updateContentHints(HINTS.NONE);
-    assert.equal(isTrackerEligible(tracker), true);
-});
-
-test('InputContextTracker stays unsure when only hints arrive after focus_in', () => {
-    const tracker = new InputContextTracker();
-    tracker.focusIn({ id: 'entry-1' });
-    tracker.updateContentHints(HINTS.NONE);
-
-    assert.equal(isTrackerEligible(tracker), false);
-});
-
-test('updates reported before focus_in are preserved and sensitive values are never replaced with defaults', () => {
-    const tracker = new InputContextTracker();
-
-    tracker.updateContentPurpose(PURPOSE.PASSWORD);
-    tracker.updateContentHints(HINTS.HIDDEN_TEXT);
-    assert.equal(isTrackerEligible(tracker), false);
-
-    tracker.focusIn({ id: 'password-1' });
-    assert.deepEqual(tracker.getSnapshot(), {
-        hasFocus: true,
-        rawPurpose: PURPOSE.PASSWORD,
-        rawHints: HINTS.HIDDEN_TEXT,
-    });
-    assert.equal(isTrackerEligible(tracker), false);
-
-    // Even if hints later clear to NONE, the sensitive purpose reported before focus_in still blocks interception.
-    tracker.updateContentHints(HINTS.NONE);
-    assert.equal(isTrackerEligible(tracker), false);
-});
-
-test('sensitive hints before focus_in still block interception when normal purpose arrives after focus_in', () => {
-    const tracker = new InputContextTracker();
-
-    tracker.updateContentHints(HINTS.SENSITIVE_DATA);
-    tracker.focusIn({ id: 'secret-1' });
-    tracker.updateContentPurpose(PURPOSE.NORMAL);
-
-    assert.equal(isTrackerEligible(tracker), false);
-});
-
-test('non-sensitive purpose and hints reported before focus_in become eligible on focus_in', () => {
-    const tracker = new InputContextTracker();
-
-    tracker.updateContentPurpose(PURPOSE.NORMAL);
-    tracker.updateContentHints(HINTS.SPELLCHECK);
-    assert.equal(isTrackerEligible(tracker), false);
-
-    tracker.focusIn({ id: 'entry-1' });
-    assert.equal(isTrackerEligible(tracker), true);
-});
-
-test('focus_out clears tracked purpose and hints so the next focus_in fails closed until updated', () => {
-    const tracker = new InputContextTracker();
-
-    tracker.focusIn({ id: 'entry-1' });
-    tracker.updateContentPurpose(PURPOSE.NORMAL);
-    tracker.updateContentHints(HINTS.NONE);
-    assert.equal(isTrackerEligible(tracker), true);
-
-    tracker.focusOut();
-    assert.deepEqual(tracker.getSnapshot(), { hasFocus: false, rawPurpose: null, rawHints: null });
-    assert.equal(isTrackerEligible(tracker), false);
-
-    tracker.focusIn({ id: 'entry-2' });
-    assert.deepEqual(tracker.getSnapshot(), { hasFocus: true, rawPurpose: null, rawHints: null });
-    assert.equal(isTrackerEligible(tracker), false);
-});
-
-test('direct focus switch without focus_out clears stale state to unknown rather than normal defaults', () => {
-    const tracker = new InputContextTracker();
-    const first = { id: 'normal-entry' };
-    const second = { id: 'password-entry' };
-
-    tracker.focusIn(first);
-    tracker.updateContentPurpose(PURPOSE.NORMAL);
-    tracker.updateContentHints(HINTS.NONE);
-    assert.equal(isTrackerEligible(tracker), true);
-
-    assert.deepEqual(tracker.focusIn(second), { previousFocusLost: true, focusChanged: true });
-    assert.deepEqual(tracker.getSnapshot(), { hasFocus: true, rawPurpose: null, rawHints: null });
-    assert.equal(isTrackerEligible(tracker), false);
-
-    // Even if a sensitive purpose was reported just before a direct switch, resetting to unknown still passes through.
-    tracker.updateContentPurpose(PURPOSE.PASSWORD);
-    assert.deepEqual(tracker.focusIn({ id: 'third-entry' }), { previousFocusLost: true, focusChanged: true });
-    assert.deepEqual(tracker.getSnapshot(), { hasFocus: true, rawPurpose: null, rawHints: null });
-    assert.equal(isTrackerEligible(tracker), false);
-});
-
-test('duplicate focus_in for the same focus preserves sensitive and normal state', () => {
-    const tracker = new InputContextTracker();
-    const passwordFocus = { id: 'password-entry' };
-
-    tracker.focusIn(passwordFocus);
-    tracker.updateContentPurpose(PURPOSE.PASSWORD);
-    tracker.updateContentHints(HINTS.HIDDEN_TEXT);
-
-    assert.deepEqual(tracker.focusIn(passwordFocus), { previousFocusLost: false, focusChanged: false });
-    assert.deepEqual(tracker.getSnapshot(), {
-        hasFocus: true,
-        rawPurpose: PURPOSE.PASSWORD,
-        rawHints: HINTS.HIDDEN_TEXT,
-    });
-    assert.equal(isTrackerEligible(tracker), false);
-});
-
-test('focusIn(null) clears active focus and dynamic sensitive or invalid updates fail closed', () => {
-    const tracker = new InputContextTracker();
-    const focus = { id: 'entry-1' };
-
-    tracker.focusIn(focus);
-    tracker.updateContentPurpose(PURPOSE.NORMAL);
-    tracker.updateContentHints(HINTS.NONE);
-    assert.equal(isTrackerEligible(tracker), true);
-
-    // Dynamic switch to PIN blocks immediately.
-    tracker.updateContentPurpose(PURPOSE.PIN);
-    assert.equal(isTrackerEligible(tracker), false);
-
-    // Invalid runtime value clears to null (unsure) rather than normal.
-    tracker.updateContentPurpose(PURPOSE.NORMAL);
-    assert.equal(isTrackerEligible(tracker), true);
-    tracker.updateContentHints(undefined);
-    assert.equal(isTrackerEligible(tracker), false);
-
-    assert.deepEqual(tracker.focusIn(null), { previousFocusLost: true, focusChanged: true });
-    assert.equal(tracker.hasFocus(), false);
-    assert.equal(isTrackerEligible(tracker), false);
 });

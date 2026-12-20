@@ -67,7 +67,7 @@ The system SHALL NOT intercept keys pressed with Ctrl, Alt, Super or AltGr-level
 - **THEN** it is typed normally
 
 ### Requirement: Sensitive and unfocused contexts are bypassed
-The system SHALL NOT intercept keys in password, PIN or sensitive fields, in locked sessions, or without a focused input-method text field.
+The system SHALL NOT intercept keys in password fields, fields marked hidden or sensitive, in locked sessions, or without a focused input-method text field.
 
 #### Scenario: Password field
 - **WHEN** the user holds `a` in a password field

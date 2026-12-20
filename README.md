@@ -24,7 +24,8 @@ Out of scope for the prototype: preferences (delay, language, custom character s
 
 - **Applications without Wayland text-input support**: XWayland applications, Electron apps running without Wayland IME/text-input enabled, and games or raw-keyboard apps do not route keystrokes through the Shell input method. They keep normal typing without the accent picker.
 - **Auto-repeat on supported keys**: In focused text fields that use the Shell input method, holding a supported Spanish character (`a`, `e`, `i`, `o`, `u`, `n`, `?`, `!`) opens the picker instead of auto-repeating the key. Unsupported keys keep normal auto-repeat.
-- **Pre-existing focus on enable**: After enabling the extension, refocus a text field so the Shell input method reports focus and content purpose/hints.
+- **PIN fields**: Mutter maps the Wayland `text-input` PIN purpose to `NORMAL` (`Clutter.InputContentPurpose` has no `PIN` member), so PIN fields are only bypassed when the application also sets `HIDDEN_TEXT` or `SENSITIVE_DATA` content hints.
+- **Pre-existing focus on enable**: If a text field is already focused when the extension is enabled, the picker uses the fallback monitor position until the application reports a new cursor rectangle.
 
 ## Packing and Installing on GNOME 50
 
