@@ -154,6 +154,73 @@ test('number selection inserts matching variant, closes picker, and consumes num
     assert.deepEqual(releaseOne.actions, []);
 });
 
+test('Shift+1 while picker for e is open selects variant by physical key without starting a new session for !', () => {
+    const session = new HoldSession();
+
+    session.handleKeyEvent(press(26, 'e'));
+    session.handleTimeout();
+    session.handleKeyEvent(release(26, 'e'));
+
+    const select = session.handleKeyEvent(press(10, '!', { pickerDigit: 1 }));
+    assert.equal(select.consume, true);
+    assert.deepEqual(select.actions, [{ type: 'commit', text: 'é' }, { type: 'hide' }]);
+    assert.equal(session.state, SESSION_STATE.IDLE);
+
+    const releaseOne = session.handleKeyEvent(release(10, '!'));
+    assert.equal(releaseOne.consume, true);
+    assert.deepEqual(releaseOne.actions, []);
+});
+
+test('AZERTY-like unshifted number key and keypad digits select picker variants via pickerDigit', () => {
+    const session = new HoldSession();
+
+    session.handleKeyEvent(press(26, 'e'));
+    session.handleTimeout();
+    session.handleKeyEvent(release(26, 'e'));
+
+    const azertySelect = session.handleKeyEvent(press(10, '&', { pickerDigit: 1 }));
+    assert.equal(azertySelect.consume, true);
+    assert.deepEqual(azertySelect.actions, [{ type: 'commit', text: 'é' }, { type: 'hide' }]);
+    assert.equal(session.handleKeyEvent(release(10, '&')).consume, true);
+
+    session.handleKeyEvent(press(30, 'u'));
+    session.handleTimeout();
+    session.handleKeyEvent(release(30, 'u'));
+
+    const keypadSelect = session.handleKeyEvent(press(88, '2', { pickerDigit: 2 }));
+    assert.equal(keypadSelect.consume, true);
+    assert.deepEqual(keypadSelect.actions, [{ type: 'commit', text: 'ü' }, { type: 'hide' }]);
+    assert.equal(session.handleKeyEvent(release(88, '2')).consume, true);
+});
+
+test('out-of-range shifted number key acts as non-matching and ineligible modifiers still pass through', () => {
+    const session = new HoldSession();
+
+    session.handleKeyEvent(press(26, 'e'));
+    session.handleTimeout();
+    session.handleKeyEvent(release(26, 'e'));
+
+    const outOfRange = session.handleKeyEvent(press(11, '@', { pickerDigit: 2 }));
+    assert.equal(outOfRange.consume, false);
+    assert.deepEqual(outOfRange.actions, [{ type: 'commit', text: 'e' }, { type: 'hide' }]);
+    assert.equal(session.state, SESSION_STATE.IDLE);
+
+    session.handleKeyEvent(press(26, 'e'));
+    session.handleTimeout();
+    session.handleKeyEvent(release(26, 'e'));
+
+    const ctrlShiftOne = session.handleKeyEvent(press(10, '!', { pickerDigit: 1, modifiersEligible: false }));
+    assert.equal(ctrlShiftOne.consume, false);
+    assert.deepEqual(ctrlShiftOne.actions, [{ type: 'commit', text: 'e' }, { type: 'hide' }]);
+    assert.equal(session.state, SESSION_STATE.IDLE);
+
+    // In idle, Shift+1 still starts a pending session for '!'.
+    const idleBang = session.handleKeyEvent(press(10, '!', { pickerDigit: 1 }));
+    assert.equal(idleBang.consume, true);
+    assert.deepEqual(idleBang.actions, [{ type: 'armTimer', delayMs: DEFAULT_HOLD_DELAY_MS }]);
+    assert.equal(session.state, SESSION_STATE.PENDING);
+});
+
 test('Left and Right navigate variants with wrapping and Enter or Space confirms selection', () => {
     const session = new HoldSession();
 
@@ -324,9 +391,17 @@ test('focus loss discards pending and open sessions without inserting text and c
     assert.deepEqual(openDiscard.actions, [{ type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
     assert.equal(session.handleKeyEvent(release(30, 'u')).consume, false);
+
+    // Focus loss also clears consumed keys retained in idle after confirmation.
+    session.handleKeyEvent(press(26, 'e'));
+    session.handleTimeout();
+    session.handleKeyEvent(release(26, 'e'));
+    session.handleKeyEvent(press(10, '1', { pickerDigit: 1 }));
+    assert.deepEqual(session.handleFocusOut().actions, []);
+    assert.equal(session.handleKeyEvent(release(10, '1')).consume, false);
 });
 
-test('reset discards pending and open sessions without inserting text and stale timeout is a no-op', () => {
+test('reset discards pending and open sessions without inserting text and keeps consumed keys', () => {
     const session = new HoldSession();
 
     assert.deepEqual(session.handleTimeout().actions, []);
@@ -336,9 +411,55 @@ test('reset discards pending and open sessions without inserting text and stale 
     assert.deepEqual(session.handleReset().actions, [{ type: 'cancelTimer' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
     assert.deepEqual(session.handleTimeout().actions, []);
+    assert.equal(session.handleKeyEvent(press(57, 'n', { isRepeat: true })).consume, true);
+    assert.equal(session.handleKeyEvent(release(57, 'n')).consume, true);
 
     session.handleKeyEvent(press(57, 'n'));
     session.handleTimeout();
     assert.deepEqual(session.handleReset().actions, [{ type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
+    assert.equal(session.handleKeyEvent(release(57, 'n')).consume, true);
+
+    // A reset triggered during picker confirmation still consumes the confirming key's release.
+    session.handleKeyEvent(press(26, 'e'));
+    session.handleTimeout();
+    session.handleKeyEvent(release(26, 'e'));
+    session.handleKeyEvent(press(10, '1', { pickerDigit: 1 }));
+    assert.deepEqual(session.handleReset().actions, []);
+    assert.equal(session.handleKeyEvent(release(10, '1')).consume, true);
+});
+
+test('fresh non-repeat key press drops a stale consumed-key entry so its later release passes through', () => {
+    const session = new HoldSession();
+
+    // Key 10 is consumed by picker confirmation and its release is never seen (stale entry).
+    session.handleKeyEvent(press(26, 'e'));
+    session.handleTimeout();
+    session.handleKeyEvent(release(26, 'e'));
+    session.handleKeyEvent(press(10, '1', { pickerDigit: 1 }));
+
+    // A fresh non-repeat press of key 10 in idle passes through and drops the stale entry.
+    const freshOne = session.handleKeyEvent(press(10, '1', { pickerDigit: 1 }));
+    assert.equal(freshOne.consume, false);
+    assert.equal(session.handleKeyEvent(press(10, '1', { isRepeat: true, pickerDigit: 1 })).consume, false);
+    assert.equal(session.handleKeyEvent(release(10, '1')).consume, false);
+
+    // Same when a consumed key is kept across a reset and later pressed with an ineligible modifier (e.g. Ctrl+a).
+    session.handleKeyEvent(press(38, 'a'));
+    session.handleReset();
+    const ctrlA = session.handleKeyEvent(press(38, 'a', { modifiersEligible: false }));
+    assert.equal(ctrlA.consume, false);
+    assert.equal(session.handleKeyEvent(release(38, 'a')).consume, false);
+
+    // Same when rolling over from a pending key to a pass-through key that had a stale entry.
+    session.handleKeyEvent(press(26, 'e'));
+    session.handleTimeout();
+    session.handleKeyEvent(release(26, 'e'));
+    session.handleKeyEvent(press(10, '1', { pickerDigit: 1 }));
+    session.handleReset();
+    session.handleKeyEvent(press(38, 'a'));
+    const rolloverOne = session.handleKeyEvent(press(10, '1', { pickerDigit: 1 }));
+    assert.equal(rolloverOne.consume, false);
+    assert.equal(session.handleKeyEvent(release(10, '1')).consume, false);
+    assert.equal(session.handleKeyEvent(release(38, 'a')).consume, true);
 });

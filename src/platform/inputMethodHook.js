@@ -5,7 +5,13 @@ import { InputMethod } from 'resource:///org/gnome/shell/misc/inputMethod.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { getInputSourceManager } from 'resource:///org/gnome/shell/ui/status/keyboard.js';
 import { isEligibleContext, isEligibleModifiers } from '../core/eligibility.js';
-import { createPurposeMap, InputContextTracker, mapModifiers, normalizeCursorRect } from '../core/inputContext.js';
+import {
+    createPurposeMap,
+    InputContextTracker,
+    mapModifiers,
+    mapPickerDigit,
+    normalizeCursorRect,
+} from '../core/inputContext.js';
 
 // Unverified GNOME 50 API: Clutter.InputContentPurpose enum member names.
 const CONTENT_PURPOSE_NAMES = createPurposeMap([
@@ -122,6 +128,8 @@ function translateKeyEvent(event) {
         type,
         keyId,
         character,
+        // Unverified Clutter assumption: get_key_code() uses XKB keycodes (evdev + 8), 10-18 for number row 1-9.
+        pickerDigit: mapPickerDigit(keyId, character),
         specialKey: SPECIAL_KEY_NAMES.get(keySymbol) ?? null,
         isModifier: MODIFIER_KEY_SYMBOLS.has(keySymbol),
         isRepeat,

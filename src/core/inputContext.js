@@ -226,6 +226,43 @@ export function normalizeCursorRect(rect) {
     return { x, y, width, height };
 }
 
+// Unverified Clutter assumption: Clutter.KeyEvent.get_key_code() returns XKB keycodes (evdev + 8),
+// where physical number-row keys 1-9 are 10-18 (evdev KEY_1=2 .. KEY_9=10).
+const NUMBER_ROW_FIRST_KEYCODE = 10;
+const NUMBER_ROW_LAST_KEYCODE = 18;
+
+/**
+ * Maps a physical XKB number-row keycode (10-18) or a fallback ASCII digit character ('1'-'9',
+ * such as keypad KP_1-KP_9) to a 1-based picker digit (1-9), or null when not a picker digit.
+ *
+ * Physical number-row keycodes take precedence over the keysym character so holding Shift
+ * (e.g. US Shift+1 -> '!') or typing unshifted on layouts like AZERTY (1 -> '&') still selects
+ * the corresponding variant position.
+ *
+ * @param {unknown} keyCode
+ * @param {unknown} [character]
+ * @returns {number | null}
+ */
+export function mapPickerDigit(keyCode, character = null) {
+    if (
+        typeof keyCode === 'number' &&
+        Number.isInteger(keyCode) &&
+        keyCode >= NUMBER_ROW_FIRST_KEYCODE &&
+        keyCode <= NUMBER_ROW_LAST_KEYCODE
+    ) {
+        return keyCode - NUMBER_ROW_FIRST_KEYCODE + 1;
+    }
+
+    if (typeof character === 'string' && character.length === 1) {
+        const code = character.codePointAt(0);
+        if (code >= 49 && code <= 57) {
+            return code - 48;
+        }
+    }
+
+    return null;
+}
+
 /**
  * Tracks focus along with the latest raw Clutter content purpose and hints.
  *

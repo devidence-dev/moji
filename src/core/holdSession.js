@@ -13,13 +13,22 @@ const CONSUME_ONLY = Object.freeze({ consume: true, actions: Object.freeze([]) }
 const NO_ACTIONS = Object.freeze({ actions: Object.freeze([]) });
 
 /**
- * Parses a single ASCII digit ('1'-'9') into a 0-based variant index within bounds.
+ * Parses a picker digit (1-9 from translated physical/keypad input, or fallback ASCII '1'-'9')
+ * into a 0-based variant index within bounds.
  *
- * @param {string | null | undefined} character
+ * @param {{ pickerDigit?: number | null, character?: string | null }} event
  * @param {number} variantCount
  * @returns {number | null}
  */
-function parseVariantDigit(character, variantCount) {
+function parseVariantDigit(event, variantCount) {
+    if (event.pickerDigit !== undefined) {
+        if (typeof event.pickerDigit !== 'number' || !Number.isInteger(event.pickerDigit)) return null;
+        if (event.pickerDigit < 1 || event.pickerDigit > 9) return null;
+        const index = event.pickerDigit - 1;
+        return index < variantCount ? index : null;
+    }
+
+    const { character } = event;
     if (typeof character !== 'string' || character.length !== 1) return null;
     const code = character.codePointAt(0);
     if (code < 49 || code > 57) return null;
@@ -70,6 +79,7 @@ export class HoldSession {
      *   type: 'press' | 'release',
      *   keyId: number | string,
      *   character?: string | null,
+     *   pickerDigit?: number | null,
      *   specialKey?: 'Escape' | 'Left' | 'Right' | 'Enter' | 'Space' | null,
      *   isModifier?: boolean,
      *   isRepeat?: boolean,
@@ -106,16 +116,18 @@ export class HoldSession {
     }
 
     /**
-     * Discards the current session when the focused text field loses focus.
+     * Discards the current session and clears consumed keys when the focused text field loses focus.
      *
      * @returns {{ actions: readonly object[] }}
      */
     handleFocusOut() {
+        this._consumedKeys.clear();
         return this._discardSession();
     }
 
     /**
-     * Discards the current session when the input method is reset.
+     * Discards the current session when the input method is reset, keeping consumed keys so
+     * their trailing releases are not leaked to the client.
      *
      * @returns {{ actions: readonly object[] }}
      */
@@ -154,6 +166,7 @@ export class HoldSession {
         if (event.isRepeat) {
             return this._consumedKeys.has(event.keyId) ? CONSUME_ONLY : PASS_THROUGH;
         }
+        this._consumedKeys.delete(event.keyId);
         if (event.modifiersEligible === false) return PASS_THROUGH;
 
         const variants = this._getVariants(event.character);
@@ -213,7 +226,7 @@ export class HoldSession {
         if (event.specialKey === 'Enter' || event.specialKey === 'Space' || event.character === ' ') {
             return this._confirmOpen(this._open.variants[this._open.selectedIndex], event.keyId);
         }
-        const digitIndex = parseVariantDigit(event.character, this._open.variants.length);
+        const digitIndex = parseVariantDigit(event, this._open.variants.length);
         if (digitIndex !== null) {
             return this._confirmOpen(this._open.variants[digitIndex], event.keyId);
         }
@@ -248,7 +261,6 @@ export class HoldSession {
             this._open = null;
             actions.push({ type: 'hide' });
         }
-        this._consumedKeys.clear();
         return { actions };
     }
 }
