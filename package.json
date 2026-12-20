@@ -1,0 +1,19 @@
+{
+  "name": "moji",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-2.0-or-later",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/check.js",
+    "pack": "node scripts/pack.js",
+    "lint": "biome ci .",
+    "format": "biome format --write . && biome lint --write .",
+    "glsl": "node -e \"console.log('No custom GLSL shaders to validate.')\"",
+    "coverage": "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info --test-reporter=spec --test-reporter-destination=stdout"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.6"
+  }
+}
