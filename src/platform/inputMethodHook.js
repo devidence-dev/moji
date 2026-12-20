@@ -198,6 +198,13 @@ function createUpdateContentHintsOverride(hook) {
  * rectangle, and restores everything on destroy().
  */
 export class InputMethodHook {
+    _injectionManager = null;
+    _inputSourceManager = null;
+    _sourceChangedId = 0;
+    _cursorRect = null;
+    _contextWasEligible = false;
+    _enabled = false;
+
     /**
      * @param {{
      *   onKeyEvent?: (event: object) => boolean,
@@ -208,12 +215,6 @@ export class InputMethodHook {
     constructor(handlers = {}) {
         this._handlers = handlers;
         this._contextTracker = new InputContextTracker();
-        this._injectionManager = null;
-        this._inputSourceManager = null;
-        this._sourceChangedId = 0;
-        this._cursorRect = null;
-        this._contextWasEligible = false;
-        this._enabled = false;
     }
 
     enable() {

@@ -233,11 +233,9 @@ export function normalizeCursorRect(rect) {
  * eligibility fails closed and passes keys through whenever the state is unsure.
  */
 export class InputContextTracker {
-    constructor() {
-        this._focus = null;
-        this._rawPurpose = null;
-        this._rawHints = null;
-    }
+    _focus = null;
+    _rawPurpose = null;
+    _rawHints = null;
 
     /**
      * Records a focus-in transition.
@@ -246,24 +244,23 @@ export class InputContextTracker {
      * keeps existing state on duplicate focus_in for the same focus, and clears stale values to
      * unknown (never to a normal default) when switching directly from a different focus.
      *
-     * @param {object | null | undefined} focus
+     * @param {object | null} [focus]
      * @returns {{ previousFocusLost: boolean, focusChanged: boolean }}
      */
-    focusIn(focus) {
-        const nextFocus = focus ?? null;
-        if (!nextFocus) {
+    focusIn(focus = null) {
+        if (!focus) {
             const previousFocusLost = this._focus !== null;
             this.focusOut();
             return { previousFocusLost, focusChanged: previousFocusLost };
         }
 
-        const focusChanged = this._focus !== nextFocus;
+        const focusChanged = this._focus !== focus;
         const previousFocusLost = this._focus !== null && focusChanged;
         if (previousFocusLost) {
             this._rawPurpose = null;
             this._rawHints = null;
         }
-        this._focus = nextFocus;
+        this._focus = focus;
         return { previousFocusLost, focusChanged };
     }
 

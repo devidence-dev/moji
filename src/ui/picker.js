@@ -104,12 +104,10 @@ function createVariantItem(variant, index) {
  * Never grabs input and never takes keyboard focus.
  */
 export class AccentPicker {
-    constructor() {
-        this._container = null;
-        this._items = [];
-        this._selectedIndex = -1;
-        this._destroyed = false;
-    }
+    _container = null;
+    _items = [];
+    _selectedIndex = -1;
+    _destroyed = false;
 
     /**
      * Shows numbered variants near the cursor rectangle, or at the bottom centre of the primary monitor.
