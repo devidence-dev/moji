@@ -13,7 +13,9 @@ Tap, rollover, hold+digit, arrows+Enter, Esc, Shift, Ctrl (no insert), terminal 
 3. Copy `app.py`, `driver.py`, `run.sh` to `/tmp/moji-test/`.
 4. `cd /tmp/moji-test && ./run.sh off` (control), then `./run.sh on`.
 
-Expected output of `on`: `SUMMARY 12 / 12`.
+Expected output of `on`: `SUMMARY 13 / 13`.
+
+Languages run: `./run.sh on es` sets `languages` to `['es']` and checks the Spanish accents (hold a → á, hold u → ú, hold n → ñ). Expected: `SUMMARY 3 / 3`. The setting is written with `gsettings` into the isolated keyfile backend only (`GSETTINGS_BACKEND=keyfile`, schemas from `$T/env/...`); the user's real dconf is not touched. Comma-separated values are allowed (e.g. `./run.sh on es,pt`).
 
 Cleanup: `rm -rf /tmp/moji-test`
 

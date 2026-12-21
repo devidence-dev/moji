@@ -4,9 +4,9 @@ Moji follows a thin-adapter layout separating pure input state from GNOME Shell 
 
 ## Modules
 
-- `extension.js`: owns the GNOME Shell lifecycle (`enable`/`disable`), constructs the `GLib` timeout adapter, and wires `AccentController` with `InputMethodHook`, `HoldSession`, and `AccentPicker`.
+- `extension.js`: owns the GNOME Shell lifecycle (`enable`/`disable`), constructs the `GLib` timeout adapter, caches active languages from GSettings (updated via `changed::languages`), and wires `AccentController` with `InputMethodHook`, `HoldSession`, and `AccentPicker`.
 - `src/core/`: platform-independent domain logic with no GNOME (`gi://` or `resource://`) imports:
-  - `characters.js`: macOS-style base-to-variant lookup map (vowels, consonants, and symbols/punctuation; max 9 variants per key).
+  - `characters.js`: base-to-variant lookup built from `BASE_VARIANTS` (macOS-style vowels, consonants, and symbols/punctuation; max 9 variants per key) and `LANGUAGE_VARIANTS` (`es`, `fr`, `de`, `pt`, `it`, `ca`), with `resolveLanguages` to derive the active language list from explicit selection or system locale and order preferred variants first.
   - `holdSession.js`: pure press-and-hold state machine (`idle`, `pending`, `open`) that consumes plain translated key, timer, discard (focus loss, layout change, ineligible context), and reset events and emits ordered declarative actions (`armTimer`, `cancelTimer`, `commit`, `show`, `move`, `hide`).
   - `eligibility.js`: fail-closed context eligibility rules (including preedit/composing bypass).
   - `inputContext.js`: pure Clutter purpose/hints mappers, precomputed modifier mask check, eligibility context builder, and cursor rectangle normalization.

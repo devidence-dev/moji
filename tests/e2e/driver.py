@@ -1,11 +1,12 @@
 # Headless GNOME Shell e2e check for moji, run on the Ubuntu test laptop (LPX1) over SSH.
 # Never run it in the user's real session: it starts its own gnome-shell and D-Bus.
 # See tests/e2e/README.md.
-import os, sys, time, subprocess, signal, json
+import os, sys, time, subprocess, signal, json, re
 import gi
 from gi.repository import Gio, GLib
 T = '/tmp/moji-test'
 EXT = sys.argv[1]            # 'on' | 'off'
+LANGS = sys.argv[2] if len(sys.argv) > 2 else ''   # optional, e.g. 'es' or 'es,pt'
 KEY = dict(a=30, e=18, u=22, n=49, b=48, one=2, two=3, enter=28, esc=1, left=105, right=106,
            space=57, shift=42, ctrl=29, x=45)
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
@@ -18,6 +19,10 @@ gs('set', 'org.gnome.shell', 'enabled-extensions', "['moji@devidence.dev']" if E
 gs('set', 'org.gnome.shell', 'disable-user-extensions', 'false')
 gs('set', 'org.gnome.shell', 'welcome-dialog-last-shown-version', "'999'")
 gs('set', 'org.gnome.desktop.input-sources', 'sources', "[('xkb','us')]")
+if EXT == 'on' and LANGS:
+    if not re.fullmatch(r'[A-Za-z]{2,3}(-[A-Za-z0-9]+)?(,[A-Za-z]{2,3}(-[A-Za-z0-9]+)?)*', LANGS):
+        sys.exit(f'bad LANGS {LANGS!r}')
+    gs('set', 'org.gnome.shell.extensions.moji', 'languages', '[' + ', '.join(f"'{l}'" for l in LANGS.split(',')) + ']')
 shell = subprocess.Popen(['gnome-shell', '--headless', '--no-x11', '--wayland-display', 'moji-wl',
                           '--virtual-monitor', '1280x800'], stdout=open(f'{T}/shell.log', 'w'), stderr=subprocess.STDOUT)
 try:
@@ -50,6 +55,8 @@ try:
             results.append((purpose, name, ok, got)); print('PASS' if ok else 'FAIL', purpose, name, repr(got), flush=True)
         app.terminate(); app.wait(); time.sleep(1)
     def hold_release(n, hold=0.9): k(n, True); time.sleep(hold); k(n, False); time.sleep(0.1)
+    def t_hold_a_digit():
+        k('a', True); time.sleep(0.9); k('a', False); time.sleep(0.2); tap('one')
     def t_hold_digit():
         k('u', True); time.sleep(0.9); k('u', False); time.sleep(0.2); tap('one')
     def t_hold_digit_while_held():
@@ -64,7 +71,13 @@ try:
         k('ctrl', True); tap('a'); k('ctrl', False)
     def t_roll():
         k('u', True); time.sleep(0.05); k('n', True); time.sleep(0.05); k('u', False); k('n', False)
-    if EXT == 'on':
+    if EXT == 'on' and LANGS:
+        run_app('normal', [
+            ('hold a, release, 1 (es)', t_hold_a_digit, 'á'),
+            ('hold u, release, 1 (es)', t_hold_digit, 'ú'),
+            ('hold n, 1 while held (es)', t_hold_digit_while_held, 'ñ'),
+        ])
+    elif EXT == 'on':
         run_app('normal', [
             ('tap a', lambda: tap('a'), 'a'),
             ('tap u n', lambda: (tap('u'), tap('n')), 'un'),
@@ -72,7 +85,8 @@ try:
             ('tap b', lambda: tap('b'), 'b'),
             ('shift+a', t_caps, 'A'),
             ('ctrl+a no insert', t_ctrl_a, ''),
-            ('hold u, release, 1', t_hold_digit, 'ú'),
+            ('hold a, release, 1', t_hold_a_digit, 'à'),
+            ('hold u, release, 1', t_hold_digit, 'û'),
             ('hold n, 1 while held', t_hold_digit_while_held, 'ñ'),
             ('hold u, right, enter', t_right_enter, 'ü'),
             ('hold e, esc', t_esc, 'e'),

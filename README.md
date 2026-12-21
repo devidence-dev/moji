@@ -5,82 +5,146 @@
   </picture>
 </p>
 
-# moji
+<p align="center">
+  <a href="https://github.com/devidence-dev/moji/actions/workflows/ci.yml"><img src="https://img.shields.io/github/check-runs/devidence-dev/moji/main?nameFilter=%F0%9F%A7%AA%20CI%20%2F%20%F0%9F%A7%AA%20Test&label=tests&logo=nodedotjs&logoColor=white" alt="tests"></a>
+  <a href="https://github.com/devidence-dev/moji/actions/workflows/ci.yml"><img src="https://img.shields.io/github/check-runs/devidence-dev/moji/main?nameFilter=%F0%9F%A7%AA%20CI%20%2F%20%F0%9F%A7%B9%20Biome&label=biome&logo=biome&logoColor=white" alt="biome"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=devidence-dev_moji"><img src="https://sonarcloud.io/api/project_badges/measure?project=devidence-dev_moji&metric=alert_status" alt="Quality Gate Status"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=devidence-dev_moji"><img src="https://sonarcloud.io/api/project_badges/measure?project=devidence-dev_moji&metric=coverage" alt="Coverage"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue.svg?logo=gnu&logoColor=white" alt="License: GPL-2.0-or-later"></a>
+</p>
 
-Type accented and special characters effortlessly.
+# 🔤 moji
+
+Type accented and special characters effortlessly: hold a key, pick the character. Everything stays on your machine.
 
 Moji is a GNOME Shell extension for Wayland, inspired by [QuickAccent](https://github.com/victormasson/QuickAccent) and the press-and-hold accent menu in macOS.
 
-## Status
+Targets **GNOME Shell 50 on Wayland**, tested on Ubuntu 26.04 LTS (GNOME Shell 50.1). Other Shell versions are not declared compatible.
 
-Accent-input extension targeting GNOME Shell 50 on Wayland.
+## ✨ Features
 
-Implemented:
+- ⌨️ **Press and hold** a letter or symbol for 500 ms to open a picker next to the text cursor. A quick tap types the plain character.
+- 🍎 **macOS-style variants** for vowels, consonants and punctuation, upper and lower case, most common first, at most 9 per key.
+- 🌍 **Language priority**: choose Spanish, French, German, Portuguese, Italian or Catalan and their accents come first (`a` then `1` gives `á` in Spanish). With none chosen, Moji follows your system language.
+- 🔢 **Pick fast**: number keys `1`–`9`, or `Left`/`Right` and `Enter`/`Space`. `Esc` types the plain character.
+- 🪟 **Frosted glass popup** that follows the light/dark style, the accent colour and high contrast. It never takes focus.
+- 🎛️ **Preferences** with a live preview: highlight style, popup size, background and highlight opacity, languages.
+- 🔒 **Safe by default**: it ignores password fields, fields marked sensitive, terminals, the lock screen and non-`xkb` input sources.
+- 🧹 **Clean**: no network, no history, no typed text stored. Disabling the extension restores normal typing.
 
-- Press-and-hold macOS-style accent and symbol variants (US layout base keys, upper and lower case, ordered most-common first):
-  - Vowels: `a`/`A`, `e`/`E`, `i`/`I`, `o`/`O`, `u`/`U`, `y`/`Y`
-  - Consonants: `c`/`C`, `d`/`D`, `g`/`G`, `k`/`K`, `l`/`L`, `n`/`N`, `r`/`R`, `s`/`S`, `t`/`T`, `w`/`W`, `z`/`Z`
-  - Symbols & punctuation: `-`, `'`, `"`, `.`, `?`, `!`, `$`, `%`, `0`
-- Quick taps insert the plain character on release (or when the next key is pressed during rapid rollover).
-- Holding a supported key for 500 ms opens a non-reactive frosted glass accent picker near the text cursor (or near the bottom centre of the focused window, falling back to the primary monitor only when no window is focused). Its appearance follows the system light/dark style, accent colour, and high-contrast mode.
-- Select with number keys (`1`–`9`), or navigate with `Left`/`Right` and confirm with `Enter` or `Space`; press `Escape` to insert the plain character.
-- Intercepts keys only through the GNOME Shell input method for focused, non-sensitive text fields while using a plain `xkb` keyboard layout.
-- Top-bar panel indicator (`icons/moji-symbolic.svg`) with a menu entry to open Preferences, removed cleanly when the extension is disabled.
-- GTK4/Libadwaita Preferences window, persisted via GSettings (`org.gnome.shell.extensions.moji`), with a live picker preview, segmented highlight selector (`Moji gradient` default, `Monochrome`, `System accent`), popup size slider (`75%`–`150%`, default `100%`), background opacity slider (`30%`–`100%`, default `75%`), and highlight opacity slider (`30%`–`100%`, default `75%`; high contrast remains opaque).
+## 📦 Installation
 
-Key interception, tap/hold/select commits, and the terminal/password bypass were verified on 2026-12-21 in a headless GNOME Shell 50.1 session with injected keys; picker position, appearance, and behaviour in a full user session have not been verified yet. See [tests/MANUAL.md](tests/MANUAL.md) for the pending manual verification checklist.
+### 🚧 Releases (planned)
 
-Out of scope for the prototype: hold-delay tuning, language/character-set selection, custom colour pickers, pointer selection, panel disable toggle, and localization.
+Packages will be published as `moji@devidence.dev.vX.Y.Z.shell-extension.zip` on the [releases page](https://github.com/devidence-dev/moji/releases) and on [extensions.gnome.org](https://extensions.gnome.org/). Until then, build from source.
 
-## Unsupported Applications and Known Limits
+### From source
 
-- **Terminals**: fields with the terminal content purpose are bypassed, because terminals do not mark password prompts (for example `sudo`) and the picker would reveal the held letter.
-- **Applications without Wayland text-input support**: XWayland applications, Electron apps running without Wayland IME/text-input enabled, and games or raw-keyboard apps do not route keystrokes through the Shell input method. They keep normal typing without the accent picker.
-- **Auto-repeat on supported keys**: In focused text fields that use the Shell input method, holding a supported base key (`a`, `e`, `i`, `o`, `u`, `y`, `c`, `d`, `g`, `k`, `l`, `n`, `r`, `s`, `t`, `w`, `z` in lower/upper case, plus `-`, `'`, `"`, `.`, `?`, `!`, `$`, `%`, `0`) opens the picker instead of auto-repeating the key. Unsupported keys keep normal auto-repeat.
-- **PIN fields**: Mutter maps the Wayland `text-input` PIN purpose to `NORMAL` (`Clutter.InputContentPurpose` has no `PIN` member), so PIN fields are only bypassed when the application also sets `HIDDEN_TEXT` or `SENSITIVE_DATA` content hints.
-- **Pre-existing focus on enable**: If a text field is already focused when the extension is enabled, the picker uses the focused-window fallback (or the primary monitor if no window is focused) until the application reports a usable cursor rectangle.
-- **Inaccurate application cursor rectangles**: Some applications report a valid-looking but inaccurate cursor rectangle inside the window (for example, Telegram on Qt6/Wayland initially reports a rectangle near the top-left of its client area before the first committed character and updates to the actual caret afterwards). Moji cannot reliably distinguish an inaccurate non-empty rectangle from a real cursor.
-
-## Packing and Installing on GNOME 50
-
-Packaging requires `glib-compile-schemas` (to validate the GSettings schema) and either `zip` or `python3`.
+You need Node.js, `glib-compile-schemas` (package `libglib2.0-bin`) and `zip` (or Python 3 as a fallback).
 
 ```sh
 npm run pack
-gnome-extensions install --force dist/moji@devidence.dev.v0.0.0.shell-extension.zip
+gnome-extensions install --force dist/moji@devidence.dev.v*.shell-extension.zip
 ```
 
-Then start a new GNOME Shell 50 Wayland session (log out and back in, or launch a nested session on supported systems with `dbus-run-session gnome-shell --devkit --wayland`) and enable the extension:
+Then **log out and back in** (Wayland only loads new extension code at login), and enable it:
 
 ```sh
 gnome-extensions enable moji@devidence.dev
+gnome-extensions prefs moji@devidence.dev
 ```
 
-To inspect GNOME Shell logs while testing or disable the extension afterwards:
+Updating works the same way: install the new package, then log out and in. To follow the Shell logs, or to turn it off:
 
 ```sh
 journalctl -f -o cat /usr/bin/gnome-shell
 gnome-extensions disable moji@devidence.dev
 ```
 
-## Development
+## 🖱️ Usage
 
-Runtime code uses GJS ES modules and native GNOME libraries (`St`, `Clutter`, `GLib`). Node.js is used for tooling and unit tests, with Biome as the only development dependency.
+Focus a text field and **hold** a supported key. After 500 ms a picker shows the variants, numbered. Release the key and choose, or keep holding and choose.
+
+| Key                  | Action                                     |
+| -------------------- | ------------------------------------------ |
+| Hold a supported key | Open the picker (500 ms)                   |
+| Tap a supported key  | Type the plain character                   |
+| `1`–`9`              | Type that variant                          |
+| `Left` / `Right`     | Move the highlight                         |
+| `Enter` / `Space`    | Type the highlighted variant               |
+| `Esc`                | Type the plain character                   |
+| Any other key        | Type the plain character, then the new key |
+
+The first variant is highlighted, so hold, then `Enter` types it. Variants follow the macOS order unless you pick languages.
+
+### Supported keys
+
+| Group              | Keys (upper and lower case where it applies) |
+| ------------------ | -------------------------------------------- |
+| Vowels             | `a` `e` `i` `o` `u` `y`                      |
+| Consonants         | `c` `d` `g` `k` `l` `n` `r` `s` `t` `w` `z`  |
+| Symbols and others | `-` `'` `"` `.` `?` `!` `$` `%` `0`          |
+
+Examples: `a` gives `à á â ä æ ã å ā`, `n` gives `ñ ń`, `s` gives `ß ś š`, `$` gives `€ £ ¥ ¢ ₹ ₩ ₽ ₺`.
+
+## ⚙️ Preferences
+
+Choose **Preferences** from the top bar icon menu, or run `gnome-extensions prefs moji@devidence.dev`. The **Appearance** page has a live preview of the popup; the **Languages** page sets the language priority.
+
+| Setting             | Default       | Notes                                                   |
+| ------------------- | ------------- | ------------------------------------------------------- |
+| Selection highlight | Moji gradient | Moji gradient, Monochrome or System accent              |
+| Popup size          | 100%          | 75–150%; the slider snaps to the default                |
+| Background opacity  | 75%           | 30–100%; ignored in high contrast                       |
+| Highlight opacity   | 75%           | 30–100%; ignored in high contrast                       |
+| Languages           | System locale | Español, Français, Deutsch, Português, Italiano, Català |
+
+When several languages use the same key, the one higher in the list comes first. With none selected, Moji uses the first supported language of your system locale (`LANGUAGE`/`LANG`), so on a system whose language is supported you cannot get the plain macOS order by switching everything off.
+
+## ⚠️ Known limits
+
+- **Terminals**: fields with the terminal content purpose are bypassed, because terminals do not mark password prompts (for example `sudo`) and the picker would reveal the held letter.
+- **Applications without Wayland text-input support**: XWayland applications, Electron apps running without Wayland IME/text-input enabled, and games or raw-keyboard apps do not route keystrokes through the Shell input method. They keep normal typing without the picker.
+- **Auto-repeat**: in supported fields, holding any key listed above opens the picker instead of repeating the key. Other keys keep normal auto-repeat.
+- **PIN fields**: Mutter maps the Wayland `text-input` PIN purpose to `NORMAL` (`Clutter.InputContentPurpose` has no `PIN` member), so PIN fields are only bypassed when the application also sets `HIDDEN_TEXT` or `SENSITIVE_DATA` content hints.
+- **Pre-existing focus on enable**: if a text field is already focused when the extension is enabled, the picker uses the focused-window fallback (or the primary monitor) until the application reports a usable cursor rectangle.
+- **Inaccurate cursor rectangles**: some applications report a valid-looking but inaccurate cursor rectangle (for example, Telegram on Qt6/Wayland initially reports one near the top-left of its client area). Moji cannot tell that from a real cursor.
+- **Not in scope yet**: hold-delay tuning, custom colour pickers, pointer selection, a panel on/off toggle and localization of the interface.
+
+## 🛠️ Development
+
+Node with no runtime dependencies. [Biome](https://biomejs.dev/) is the only devDependency (`npm ci`).
 
 ```sh
-npm ci
-npm test
-npm run check
-npm run lint
-npm run format
-npm run coverage
-npm run pack
+npm test         # Node test suite
+npm run lint     # Biome lint and format check
+npm run format   # Biome: apply formatting and safe fixes
+npm run coverage # tests with coverage, writes lcov.info
+npm run check    # metadata, JS syntax and schema files
+npm run pack     # build dist/moji@devidence.dev.v<version-name>.shell-extension.zip
 ```
 
-The project uses OpenSpec for proposals, designs, specifications and implementation tasks. See [architecture](docs/architecture.md), [project conventions](openspec/config.yaml) and [manual checks](tests/MANUAL.md).
+Runtime code is GJS ES modules on native GNOME libraries (`St`, `Clutter`, `GLib`). Pure logic lives in `src/core` and is unit tested without GNOME; the Shell adapters are in `src/platform` and `src/ui`. See [architecture](docs/architecture.md) and [project conventions](openspec/config.yaml).
 
-CI and releases use the reusable GNOME extension workflows from [devidence-dev/workflows](https://github.com/devidence-dev/workflows). The SonarCloud job is enabled in CI.
+### 🚀 Releasing
 
-## License
+Run the **Release** workflow from the Actions tab on the default branch. Pick `bump` (`patch`, `minor` or `major`) or set `custom_tag` (for example `v1.2.3`, which overrides `bump`), and optionally tick `prerelease`. It checks the code, packs the zip and publishes a GitHub Release with that tag, and refuses a tag that already exists. The git tag is the source of truth: the workflow stamps it into `metadata.json` and `package.json` in the CI workspace only.
 
-GPL-2.0-or-later. See [LICENSE](LICENSE).
+## 🧪 Testing
+
+The Node tests do not run GNOME Shell. Two more layers cover the rest:
+
+- **Headless e2e**: [`tests/e2e/`](tests/e2e/README.md) starts an isolated GNOME Shell 50 with injected keys and checks tap, rollover, hold and select, `Esc`, Shift, Ctrl, the terminal and password bypass, and the language setting. It runs on a test machine, never in your session.
+- **Manual checks**: [`tests/MANUAL.md`](tests/MANUAL.md) lists what needs a real screen: popup position, appearance, Preferences and specific applications. Checks not yet run are marked pending there.
+
+## 🧭 How it was built
+
+Moji was vibe-coded with AI coding assistants. To keep that orderly, it follows a spec-driven workflow with [OpenSpec](https://github.com/Fission-AI/OpenSpec): every change goes through proposal, specs, design and tasks before implementation, and is archived after verification. The living capability specs are in [`openspec/specs/`](openspec/specs/), and finished changes are in [`openspec/changes/archive/`](openspec/changes/archive/).
+
+Every push and pull request is validated by CI, using the reusable `ci-gnome-extension.yml` from `devidence-dev/workflows`: Biome lint and format, the Node test suite, coverage uploaded to SonarCloud with a blocking Quality Gate, secret scanning, and the pack build check.
+
+## 📜 License
+
+Moji is free software, licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later). See [LICENSE](LICENSE).
+
+Copyright (C) 2026 PX1

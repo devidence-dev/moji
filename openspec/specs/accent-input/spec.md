@@ -22,11 +22,15 @@ The system SHALL insert a supported character once, in typed order, when its key
 - **THEN** the key behaves as without the extension, including auto-repeat
 
 ### Requirement: Holding opens the picker
-The system SHALL show the variants of a supported character when its key is held for the delay, keep the picker open after release, and insert nothing until the session ends.
+The system SHALL show the variants of a supported character when its key is held for the delay, keep the picker open after release, and insert nothing until the session ends. Enabled languages (or the system locale when no languages are explicitly selected) SHALL place their preferred variants first, followed by the remaining macOS-ordered variants (capped at 9).
 
 #### Scenario: Hold lowercase
-- **WHEN** the user holds `u`
+- **WHEN** the user holds `u` with no language preference matching a supported override (default macOS order)
 - **THEN** a picker offers `û`, `ü`, `ù`, `ú`, and `ū`, and no repeated `u` is inserted
+
+#### Scenario: Language-prioritized ordering
+- **WHEN** the user enables `Español` (or has a matching system locale with an empty `languages` list) and holds `e`
+- **THEN** `é` is offered before the remaining macOS-ordered variants, capped at 9
 
 #### Scenario: Uppercase
 - **WHEN** the user holds `N` with Shift or Caps Lock
