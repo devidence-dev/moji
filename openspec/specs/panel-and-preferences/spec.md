@@ -7,12 +7,12 @@ Adds a top-bar panel indicator and a preferences window so users can access Moji
 ## Requirements
 
 ### Requirement: Top-bar panel indicator
-The system SHALL display a symbolic Moji icon in the GNOME Shell top bar while the extension is enabled, provide a menu entry that opens Moji's preferences window, and remove the indicator when the extension is disabled.
+The system SHALL display a symbolic Moji icon in the GNOME Shell top bar while the extension is enabled and `show-panel-indicator` is true (default), provide a menu entry that opens Moji's preferences window, and remove the indicator immediately when `show-panel-indicator` is turned off or the extension is disabled.
 
 #### Scenario: Enable and disable
-- **WHEN** the extension is enabled
+- **WHEN** the extension is enabled with `show-panel-indicator` enabled
 - **THEN** the symbolic Moji icon appears in the top bar
-- **WHEN** the extension is disabled
+- **WHEN** `show-panel-indicator` is toggled off or the extension is disabled
 - **THEN** the icon and its menu are removed cleanly with no Shell errors
 
 #### Scenario: Open preferences from menu
@@ -40,4 +40,4 @@ The system SHALL provide a GTK4/Libadwaita preferences window backed by GSetting
 
 #### Scenario: Default values
 - **WHEN** the extension is installed with no prior user configuration
-- **THEN** `selection-style` defaults to `moji-gradient`, `picker-scale` defaults to `100`, `picker-opacity` defaults to `75`, `selection-opacity` defaults to `75`, and `languages` defaults to `[]`
+- **THEN** `selection-style` defaults to `moji-gradient`, `picker-scale` defaults to `100`, `picker-opacity` defaults to `75`, `selection-opacity` defaults to `75`, `languages` defaults to `[]`, and `show-panel-indicator` defaults to `true`

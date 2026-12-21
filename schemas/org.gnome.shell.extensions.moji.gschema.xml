@@ -34,5 +34,10 @@
       <summary>Preferred languages</summary>
       <description>Language codes whose accented characters appear first in the picker. When empty, follows the system locale.</description>
     </key>
+    <key name="show-panel-indicator" type="b">
+      <default>true</default>
+      <summary>Show panel indicator</summary>
+      <description>Show the Moji icon in the GNOME Shell top bar.</description>
+    </key>
   </schema>
 </schemalist>
