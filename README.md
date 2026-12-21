@@ -28,7 +28,7 @@ Targets **GNOME Shell 50 on Wayland**, tested on Ubuntu 26.04 LTS (GNOME Shell 5
 - 🌍 **Language priority**: choose Spanish, French, German, Portuguese, Italian or Catalan and their accents come first (`a` then `1` gives `á` in Spanish). With none chosen, Moji follows your system language.
 - 🔢 **Pick fast**: number keys `1`–`9`, or `Left`/`Right` and `Enter`/`Space`. `Esc` types the plain character.
 - 🪟 **Frosted glass popup** that follows the light/dark style, the accent colour and high contrast. It never takes focus.
-- 🎛️ **Preferences** with a live preview: highlight style, popup size, background and highlight opacity, panel indicator visibility, languages.
+- 🎛️ **Preferences** with a live preview: highlight style, popup size, background and highlight opacity, hold delay (200–1000 ms), panel indicator visibility, languages.
 - 🔒 **Safe by default**: it ignores password fields, fields marked sensitive, terminals, the lock screen and non-`xkb` input sources.
 - 🧹 **Clean**: no network, no history, no typed text stored. Disabling the extension restores normal typing.
 

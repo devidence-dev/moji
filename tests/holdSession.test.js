@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_HOLD_DELAY_MS, HoldSession, SESSION_STATE } from '../src/core/holdSession.js';
+import {
+    DEFAULT_HOLD_DELAY_MS,
+    HoldSession,
+    MAX_HOLD_DELAY_MS,
+    MIN_HOLD_DELAY_MS,
+    resolveHoldDelayMs,
+    SESSION_STATE,
+} from '../src/core/holdSession.js';
 
 function press(keyId, character = null, extra = {}) {
     return { type: 'press', keyId, character, ...extra };
@@ -514,4 +521,29 @@ test('fresh non-repeat key press drops a stale consumed-key entry so its later r
     assert.equal(rolloverOne.consume, false);
     assert.equal(session.handleKeyEvent(release(10, '1')).consume, false);
     assert.equal(session.handleKeyEvent(release(38, 'a')).consume, true);
+});
+
+test('resolveHoldDelayMs rounds, clamps, and falls back to default', () => {
+    assert.equal(resolveHoldDelayMs(500), 500);
+    assert.equal(resolveHoldDelayMs(325.4), 325);
+    assert.equal(resolveHoldDelayMs(50), MIN_HOLD_DELAY_MS);
+    assert.equal(resolveHoldDelayMs(2500), MAX_HOLD_DELAY_MS);
+    assert.equal(resolveHoldDelayMs(Number.NaN), DEFAULT_HOLD_DELAY_MS);
+    assert.equal(resolveHoldDelayMs(null), DEFAULT_HOLD_DELAY_MS);
+    assert.equal(resolveHoldDelayMs(undefined), DEFAULT_HOLD_DELAY_MS);
+});
+
+test('setHoldDelayMs updates the armTimer delay for subsequent holds', () => {
+    const session = new HoldSession({ holdDelayMs: 350 });
+    assert.deepEqual(session.handleKeyEvent(press(38, 'a')).actions, [{ type: 'armTimer', delayMs: 350 }]);
+    session.handleKeyEvent(release(38, 'a'));
+
+    session.setHoldDelayMs(750);
+    assert.deepEqual(session.handleKeyEvent(press(38, 'a')).actions, [{ type: 'armTimer', delayMs: 750 }]);
+    session.handleKeyEvent(release(38, 'a'));
+
+    session.setHoldDelayMs(Number.NaN);
+    assert.deepEqual(session.handleKeyEvent(press(38, 'a')).actions, [
+        { type: 'armTimer', delayMs: DEFAULT_HOLD_DELAY_MS },
+    ]);
 });
