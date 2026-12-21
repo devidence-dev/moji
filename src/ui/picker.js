@@ -1,74 +1,38 @@
 import Clutter from 'gi://Clutter';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-
-const CURSOR_GAP = 8;
-const MONITOR_MARGIN = 12;
-const FALLBACK_BOTTOM_MARGIN = 64;
+import { computePickerPosition } from '../core/placement.js';
 
 const PICKER_STYLE_CLASS = 'moji-picker';
+const BACKDROP_STYLE_CLASS = 'moji-picker-backdrop';
+const DARK_STYLE_CLASS = 'moji-picker-dark';
+const LIGHT_STYLE_CLASS = 'moji-picker-light';
+const HIGH_CONTRAST_STYLE_CLASS = 'moji-picker-high-contrast';
+const APPEARANCE_STYLE_CLASSES = [DARK_STYLE_CLASS, LIGHT_STYLE_CLASS, HIGH_CONTRAST_STYLE_CLASS];
 const ITEM_STYLE_CLASS = 'moji-picker-item';
 const SELECTED_ITEM_STYLE_CLASS = 'moji-picker-item-selected';
 const CHAR_STYLE_CLASS = 'moji-picker-char';
 const INDEX_STYLE_CLASS = 'moji-picker-index';
 
-function clamp(value, min, max) {
-    if (value < min) return min;
-    if (value > max) return max;
-    return value;
-}
+const BLUR_EFFECT_NAME = 'moji-picker-blur';
+const BLUR_RADIUS = 16;
+const BLUR_BRIGHTNESS = 1.0;
 
-function isUsableCursorRect(rect) {
-    if (!rect) return false;
-    return rect.x !== 0 || rect.y !== 0 || rect.width !== 0 || rect.height !== 0;
-}
-
-function containsPoint(monitor, x, y) {
-    return x >= monitor.x && x < monitor.x + monitor.width && y >= monitor.y && y < monitor.y + monitor.height;
-}
-
-function findMonitorForRect(rect, monitors, primaryMonitor) {
-    const centerX = rect.x + rect.width / 2;
-    const centerY = rect.y + rect.height / 2;
-
-    for (const monitor of monitors) {
-        if (containsPoint(monitor, centerX, centerY)) return monitor;
+function resolveAppearance() {
+    const stSettings = St.Settings.get();
+    if (stSettings.high_contrast) {
+        return { styleClass: HIGH_CONTRAST_STYLE_CLASS, useBlur: false };
     }
-
-    return primaryMonitor ?? monitors[0] ?? null;
-}
-
-function clampToMonitor(x, y, pickerWidth, pickerHeight, monitor) {
-    const minX = monitor.x + MONITOR_MARGIN;
-    const maxX = Math.max(minX, monitor.x + monitor.width - pickerWidth - MONITOR_MARGIN);
-    const minY = monitor.y + MONITOR_MARGIN;
-    const maxY = Math.max(minY, monitor.y + monitor.height - pickerHeight - MONITOR_MARGIN);
-
-    return {
-        x: Math.round(clamp(x, minX, maxX)),
-        y: Math.round(clamp(y, minY, maxY)),
-    };
-}
-
-function computePickerPosition(cursorRect, pickerWidth, pickerHeight, monitors, primaryMonitor) {
-    if (isUsableCursorRect(cursorRect)) {
-        const monitor = findMonitorForRect(cursorRect, monitors, primaryMonitor);
-        if (!monitor) return { x: 0, y: 0 };
-
-        const rawX = cursorRect.x + cursorRect.width / 2 - pickerWidth / 2;
-        const aboveY = cursorRect.y - pickerHeight - CURSOR_GAP;
-        const belowY = cursorRect.y + cursorRect.height + CURSOR_GAP;
-        const rawY = aboveY >= monitor.y + MONITOR_MARGIN ? aboveY : belowY;
-
-        return clampToMonitor(rawX, rawY, pickerWidth, pickerHeight, monitor);
+    if (stSettings.color_scheme === St.SystemColorScheme.PREFER_DARK) {
+        return { styleClass: DARK_STYLE_CLASS, useBlur: true };
     }
+    return { styleClass: LIGHT_STYLE_CLASS, useBlur: true };
+}
 
-    const fallbackMonitor = primaryMonitor ?? monitors[0] ?? null;
-    if (!fallbackMonitor) return { x: 0, y: 0 };
-
-    const rawX = fallbackMonitor.x + (fallbackMonitor.width - pickerWidth) / 2;
-    const rawY = fallbackMonitor.y + fallbackMonitor.height - pickerHeight - FALLBACK_BOTTOM_MARGIN;
-    return clampToMonitor(rawX, rawY, pickerWidth, pickerHeight, fallbackMonitor);
+function getScaledBlurRadius() {
+    const scaleFactor = St.ThemeContext.get_for_stage(global.stage)?.scale_factor ?? 1;
+    return Math.round(BLUR_RADIUS * scaleFactor);
 }
 
 function createVariantItem(variant, index) {
@@ -102,12 +66,14 @@ function createVariantItem(variant, index) {
  */
 export class AccentPicker {
     _container = null;
+    _blurBackdrop = null;
+    _panel = null;
     _items = [];
     _selectedIndex = -1;
     _destroyed = false;
 
     /**
-     * Shows numbered variants near the cursor rectangle, or at the bottom centre of the primary monitor.
+     * Shows numbered variants near the cursor rectangle, or falls back to the focused window or primary monitor.
      *
      * @param {readonly string[]} variants
      * @param {number} selectedIndex
@@ -117,6 +83,7 @@ export class AccentPicker {
         if (this._destroyed || !Array.isArray(variants) || variants.length === 0) return;
 
         this._ensureContainer();
+        this._applyAppearance();
         this._rebuildItems(variants);
         this._applySelection(selectedIndex);
         this._container.show();
@@ -134,16 +101,17 @@ export class AccentPicker {
     }
 
     /**
-     * Hides the picker and clears transient variant labels.
+     * Hides the picker, removes its blur effect, and clears transient variant labels.
      */
     hide() {
         if (!this._container) return;
+        this._removeBlur();
         this._container.hide();
         this._clearItems();
     }
 
     /**
-     * Removes the picker from Shell chrome and destroys its actor.
+     * Removes the blur effect and picker from Shell chrome and destroys its actor.
      */
     destroy() {
         if (this._destroyed) return;
@@ -152,25 +120,76 @@ export class AccentPicker {
         this._selectedIndex = -1;
 
         if (!this._container) return;
+        this._removeBlur();
         Main.layoutManager.removeChrome(this._container);
         this._container.destroy();
         this._container = null;
+        this._blurBackdrop = null;
+        this._panel = null;
     }
 
     _ensureContainer() {
         if (this._container) return;
 
-        this._container = new St.BoxLayout({
-            orientation: Clutter.Orientation.HORIZONTAL,
-            style_class: PICKER_STYLE_CLASS,
+        this._container = new St.Widget({
+            layout_manager: new Clutter.BinLayout(),
             reactive: false,
             can_focus: false,
             track_hover: false,
             visible: false,
         });
 
-        // Unverified at runtime: non-reactive top chrome stays above windows without intercepting input or taking focus.
+        this._blurBackdrop = new St.Widget({
+            style_class: BACKDROP_STYLE_CLASS,
+            x_expand: true,
+            y_expand: true,
+            reactive: false,
+            can_focus: false,
+            track_hover: false,
+        });
+
+        this._panel = new St.BoxLayout({
+            orientation: Clutter.Orientation.HORIZONTAL,
+            style_class: PICKER_STYLE_CLASS,
+            reactive: false,
+            can_focus: false,
+            track_hover: false,
+        });
+
+        this._container.add_child(this._blurBackdrop);
+        this._container.add_child(this._panel);
+
         Main.layoutManager.addTopChrome(this._container);
+    }
+
+    _applyAppearance() {
+        const { styleClass, useBlur } = resolveAppearance();
+
+        for (const variantClass of APPEARANCE_STYLE_CLASSES) {
+            if (variantClass !== styleClass) {
+                this._panel.remove_style_class_name(variantClass);
+            }
+        }
+        this._panel.add_style_class_name(styleClass);
+
+        this._removeBlur();
+        if (useBlur) {
+            const effect = new Shell.BlurEffect({
+                mode: Shell.BlurMode.BACKGROUND,
+                radius: getScaledBlurRadius(),
+                brightness: BLUR_BRIGHTNESS,
+            });
+            this._blurBackdrop.add_effect_with_name(BLUR_EFFECT_NAME, effect);
+            this._blurBackdrop.show();
+        } else {
+            this._blurBackdrop.hide();
+        }
+    }
+
+    _removeBlur() {
+        if (this._blurBackdrop?.get_effect(BLUR_EFFECT_NAME)) {
+            this._blurBackdrop.remove_effect_by_name(BLUR_EFFECT_NAME);
+        }
     }
 
     _rebuildItems(variants) {
@@ -178,14 +197,14 @@ export class AccentPicker {
         for (let i = 0; i < variants.length; i++) {
             const item = createVariantItem(variants[i], i);
             this._items.push(item);
-            this._container.add_child(item);
+            this._panel.add_child(item);
         }
     }
 
     _clearItems() {
         this._items = [];
         this._selectedIndex = -1;
-        this._container.destroy_all_children();
+        this._panel.destroy_all_children();
     }
 
     _applySelection(selectedIndex) {
@@ -203,13 +222,14 @@ export class AccentPicker {
 
     _positionAt(cursorRect) {
         const [, , width, height] = this._container.get_preferred_size();
-        const { x, y } = computePickerPosition(
+        const { x, y } = computePickerPosition({
             cursorRect,
-            width,
-            height,
-            Main.layoutManager.monitors,
-            Main.layoutManager.primaryMonitor,
-        );
+            focusWindowRect: global.display?.focus_window?.get_frame_rect() ?? null,
+            pickerWidth: width,
+            pickerHeight: height,
+            monitors: Main.layoutManager.monitors,
+            primaryMonitor: Main.layoutManager.primaryMonitor,
+        });
         this._container.set_position(x, y);
     }
 }
