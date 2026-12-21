@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isEligibleContext, isEligibleModifiers } from '../src/core/eligibility.js';
+import { isEligibleContext } from '../src/core/eligibility.js';
 import {
     buildEligibilityContext,
+    createAllowedModifierMask,
     createPurposeMap,
+    isEligibleModifierState,
     mapContentHints,
     mapContentPurpose,
-    mapModifiers,
     mapPickerDigit,
     normalizeCursorRect,
 } from '../src/core/inputContext.js';
@@ -65,20 +66,10 @@ const CONTEXT_MAPPINGS = Object.freeze({
     hintFlags: HINT_FLAGS,
 });
 
-const MODIFIER_MASKS = Object.freeze({
-    shift: MOD.SHIFT,
-    capsLock: MOD.LOCK,
-    numLock: MOD.MOD2,
-    altGr: MOD.MOD5,
-    ctrl: MOD.CONTROL,
-    alt: MOD.MOD1,
-    super: MOD.SUPER,
-    mod4: MOD.MOD4,
-    meta: MOD.META,
-    hyper: MOD.HYPER,
-    mod3: MOD.MOD3,
-    ignored: Object.freeze([MOD.BUTTON1, MOD.BUTTON2, MOD.BUTTON3, MOD.BUTTON4, MOD.BUTTON5, MOD.RELEASE]),
-});
+const ALLOWED_MODIFIER_MASK = createAllowedModifierMask(
+    [MOD.SHIFT, MOD.LOCK, MOD.MOD2, MOD.MOD5],
+    [MOD.BUTTON1, MOD.BUTTON2, MOD.BUTTON3, MOD.BUTTON4, MOD.BUTTON5, MOD.RELEASE],
+);
 
 test('createPurposeMap validates numeric entries and throws loudly on missing constants', () => {
     assert.equal(PURPOSE_MAP.get(PURPOSE.NORMAL), 'normal');
@@ -137,27 +128,57 @@ test('mapContentHints detects sensitive flags, fails closed on bad runtime value
     assert.throws(() => mapContentHints(0, { hiddenText: 1, sensitiveData: undefined }), TypeError);
 });
 
-test('mapModifiers maps allowed, disallowed, ignored, and unknown bits and throws on missing masks', () => {
-    const allowedState = MOD.SHIFT | MOD.LOCK | MOD.MOD2 | MOD.MOD5 | MOD.BUTTON1 | MOD.RELEASE;
-    const allowed = mapModifiers(allowedState, MODIFIER_MASKS);
-    assert.equal(isEligibleModifiers(allowed), true);
-    assert.equal(allowed.shift, true);
-    assert.equal(allowed.capsLock, true);
-    assert.equal(allowed.numLock, true);
-    assert.equal(allowed.altGr, true);
-    assert.equal(allowed.unknown, false);
-
-    for (const bit of [MOD.CONTROL, MOD.MOD1, MOD.SUPER, MOD.MOD4, MOD.META, MOD.HYPER, MOD.MOD3, 1 << 20]) {
-        assert.equal(isEligibleModifiers(mapModifiers(bit, MODIFIER_MASKS)), false);
+test('createAllowedModifierMask and isEligibleModifierState allow only configured bits and fail closed on invalid input', () => {
+    assert.equal(isEligibleModifierState(0, ALLOWED_MODIFIER_MASK), true);
+    for (const bit of [
+        MOD.SHIFT,
+        MOD.LOCK,
+        MOD.MOD2,
+        MOD.MOD5,
+        MOD.BUTTON1,
+        MOD.BUTTON2,
+        MOD.BUTTON3,
+        MOD.BUTTON4,
+        MOD.BUTTON5,
+        MOD.RELEASE,
+    ]) {
+        assert.equal(isEligibleModifierState(bit, ALLOWED_MODIFIER_MASK), true);
     }
 
-    assert.equal(mapModifiers(null, MODIFIER_MASKS), null);
-    assert.equal(mapModifiers(undefined, MODIFIER_MASKS), null);
-    assert.equal(mapModifiers(-1, MODIFIER_MASKS), null);
-    assert.equal(mapModifiers(Number.NaN, MODIFIER_MASKS), null);
+    const combinedAllowed = MOD.SHIFT | MOD.LOCK | MOD.MOD2 | MOD.MOD5 | MOD.BUTTON1 | MOD.BUTTON5 | MOD.RELEASE;
+    assert.equal(isEligibleModifierState(combinedAllowed, ALLOWED_MODIFIER_MASK), true);
 
-    assert.throws(() => mapModifiers(0, { ...MODIFIER_MASKS, ctrl: undefined }), TypeError);
-    assert.throws(() => mapModifiers(0, { ...MODIFIER_MASKS, ignored: [MOD.BUTTON1, undefined] }), TypeError);
+    for (const bit of [
+        MOD.CONTROL,
+        MOD.MOD1,
+        MOD.SUPER,
+        MOD.MOD4,
+        MOD.META,
+        MOD.HYPER,
+        MOD.MOD3,
+        1 << 20,
+        0x80000000,
+    ]) {
+        assert.equal(isEligibleModifierState(bit, ALLOWED_MODIFIER_MASK), false);
+    }
+    assert.equal(isEligibleModifierState(MOD.SHIFT | MOD.CONTROL, ALLOWED_MODIFIER_MASK), false);
+
+    assert.equal(isEligibleModifierState(null, ALLOWED_MODIFIER_MASK), false);
+    assert.equal(isEligibleModifierState(undefined, ALLOWED_MODIFIER_MASK), false);
+    assert.equal(isEligibleModifierState(-1, ALLOWED_MODIFIER_MASK), false);
+    assert.equal(isEligibleModifierState(1.5, ALLOWED_MODIFIER_MASK), false);
+    assert.equal(isEligibleModifierState(Number.NaN, ALLOWED_MODIFIER_MASK), false);
+    assert.equal(isEligibleModifierState(0x100000000, ALLOWED_MODIFIER_MASK), false);
+    assert.equal(isEligibleModifierState('0', ALLOWED_MODIFIER_MASK), false);
+
+    assert.throws(() => createAllowedModifierMask(null, []), TypeError);
+    assert.throws(() => createAllowedModifierMask([], null), TypeError);
+    assert.throws(() => createAllowedModifierMask([MOD.SHIFT, undefined], []), TypeError);
+    assert.throws(() => createAllowedModifierMask([MOD.SHIFT], [MOD.BUTTON1, Number.NaN]), TypeError);
+    assert.throws(() => createAllowedModifierMask(['1'], []), TypeError);
+    assert.throws(() => isEligibleModifierState(0, undefined), TypeError);
+    assert.throws(() => isEligibleModifierState(0, Number.NaN), TypeError);
+    assert.throws(() => isEligibleModifierState(0, '0'), TypeError);
 });
 
 test('buildEligibilityContext builds eligible and fail-closed contexts from raw values', () => {
@@ -165,6 +186,7 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
         {
             hasFocus: true,
             sessionLocked: false,
+            composing: false,
             inputSourceType: 'xkb',
             rawPurpose: PURPOSE.EMAIL,
             rawHints: HINTS.SPELLCHECK,
@@ -180,6 +202,39 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: true,
                     sessionLocked: 'false',
+                    composing: false,
+                    inputSourceType: 'xkb',
+                    rawPurpose: PURPOSE.NORMAL,
+                    rawHints: HINTS.NONE,
+                },
+                CONTEXT_MAPPINGS,
+            ),
+        ),
+        false,
+    );
+    assert.equal(
+        isEligibleContext(
+            buildEligibilityContext(
+                {
+                    hasFocus: true,
+                    sessionLocked: false,
+                    composing: true,
+                    inputSourceType: 'xkb',
+                    rawPurpose: PURPOSE.NORMAL,
+                    rawHints: HINTS.NONE,
+                },
+                CONTEXT_MAPPINGS,
+            ),
+        ),
+        false,
+    );
+    assert.equal(
+        isEligibleContext(
+            buildEligibilityContext(
+                {
+                    hasFocus: true,
+                    sessionLocked: false,
+                    composing: 'false',
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.NORMAL,
                     rawHints: HINTS.NONE,
@@ -195,6 +250,7 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: false,
                     sessionLocked: false,
+                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.NORMAL,
                     rawHints: HINTS.NONE,
@@ -210,6 +266,7 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: true,
                     sessionLocked: false,
+                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.PASSWORD,
                     rawHints: HINTS.NONE,
@@ -225,6 +282,7 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: true,
                     sessionLocked: false,
+                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.NORMAL,
                     rawHints: HINTS.HIDDEN_TEXT,

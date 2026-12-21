@@ -21,7 +21,6 @@ function createGLibTimer() {
 
 export default class MojiExtension extends Extension {
     enable() {
-        this._settings = this.getSettings();
         const controller = new AccentController({
             createInputHook: (handlers) => new InputMethodHook(handlers),
             session: new HoldSession(),
@@ -32,7 +31,6 @@ export default class MojiExtension extends Extension {
             controller.enable();
         } catch (error) {
             controller.destroy();
-            this._settings = null;
             throw error;
         }
         this._controller = controller;
@@ -41,6 +39,5 @@ export default class MojiExtension extends Extension {
     disable() {
         this._controller?.destroy();
         this._controller = null;
-        this._settings = null;
     }
 }

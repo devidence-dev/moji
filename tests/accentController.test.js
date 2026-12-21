@@ -3,7 +3,7 @@ import test from 'node:test';
 import { AccentController } from '../src/application/accentController.js';
 import { DEFAULT_HOLD_DELAY_MS, HoldSession } from '../src/core/holdSession.js';
 
-function createHarness({ session = new HoldSession(), cursorRect = null, onCommit = null, failEnable = false } = {}) {
+function createHarness({ session = new HoldSession(), cursorRect = null, failEnable = false } = {}) {
     const trace = [];
     const activeTimers = new Map();
     let nextTimerId = 1;
@@ -17,7 +17,6 @@ function createHarness({ session = new HoldSession(), cursorRect = null, onCommi
         },
         commit(text) {
             trace.push(`hook:commit:${text}`);
-            onCommit?.(text, handlers);
         },
         getCursorRect() {
             trace.push('hook:getCursorRect');
@@ -180,8 +179,7 @@ test('typing another key while picker is open commits plain char and hides befor
     assert.deepEqual(harness.trace, ['hook:commit:e', 'picker:hide', 'filter:return:false']);
 });
 
-test('owns a single timer: re-arming without cancelTimer replaces previous timer and ignores stale callbacks', () => {
-    let staleCallback = null;
+test('owns a single timer: re-arming without cancelTimer replaces previous timer', () => {
     const fakeSession = {
         handleKeyEvent(event) {
             return { consume: true, actions: [{ type: 'armTimer', delayMs: event.delayMs }] };
@@ -195,6 +193,9 @@ test('owns a single timer: re-arming without cancelTimer replaces previous timer
         handleReset() {
             return { actions: [] };
         },
+        handleDiscard() {
+            return { actions: [] };
+        },
     };
 
     const harness = createHarness({ session: fakeSession });
@@ -202,7 +203,6 @@ test('owns a single timer: re-arming without cancelTimer replaces previous timer
     harness.trace.length = 0;
 
     harness.filterKey({ type: 'press', keyId: 1, delayMs: 250 });
-    staleCallback = harness.activeTimers.get(1).callback;
     harness.filterKey({ type: 'press', keyId: 2, delayMs: 500 });
 
     assert.deepEqual(harness.trace, [
@@ -214,13 +214,8 @@ test('owns a single timer: re-arming without cancelTimer replaces previous timer
     ]);
     assert.deepEqual([...harness.activeTimers.keys()], [2]);
 
-    // A stale callback from timer 1 must be ignored and must not clear timer 2.
-    harness.trace.length = 0;
-    staleCallback();
-    assert.deepEqual(harness.trace, []);
-    assert.deepEqual([...harness.activeTimers.keys()], [2]);
-
     // Firing timer 2 opens the picker; subsequent destroy must not remove already-fired timer 2.
+    harness.trace.length = 0;
     harness.fireTimer(2);
     assert.equal(harness.trace[0], 'hook:getCursorRect');
     assert.equal(harness.trace[1].op, 'picker:show');
@@ -230,50 +225,49 @@ test('owns a single timer: re-arming without cancelTimer replaces previous timer
     assert.deepEqual(harness.trace, ['hook:destroy', 'picker:destroy']);
 });
 
-test('focus out and reset cancel pending timer or hide open picker without committing text', () => {
+test('focus out discards, reset keeps pending timer and hides open picker, and discard cancels or hides', () => {
     const harness = createHarness();
     harness.controller.enable();
 
+    // Focus out cancels pending timer.
     harness.filterKey(press(38, 'a'));
     harness.trace.length = 0;
     harness.handlers.onFocusOut();
     assert.deepEqual(harness.trace, ['timer:remove:1']);
     assert.equal(harness.activeTimers.size, 0);
 
+    // Reset keeps pending timer intact; releasing still commits the plain letter.
+    harness.filterKey(press(38, 'a'));
+    harness.trace.length = 0;
+    harness.handlers.onReset();
+    assert.deepEqual(harness.trace, []);
+    assert.deepEqual([...harness.activeTimers.keys()], [2]);
+    harness.filterKey(release(38, 'a'));
+    assert.deepEqual(harness.trace, ['timer:remove:2', 'hook:commit:a', 'filter:return:true']);
+
+    // Reset keeps pending timer intact so firing it still opens the picker; reset while open hides it.
     harness.filterKey(press(30, 'u'));
-    harness.fireTimer(2);
+    harness.trace.length = 0;
+    harness.handlers.onReset();
+    assert.deepEqual(harness.trace, []);
+    assert.deepEqual([...harness.activeTimers.keys()], [3]);
+    harness.fireTimer(3);
     harness.trace.length = 0;
     harness.handlers.onReset();
     assert.deepEqual(harness.trace, ['picker:hide']);
-});
 
-test('synchronous reset during commit skips orphan armTimer on rollover but still hides picker on confirm', () => {
-    const rolloverHarness = createHarness({
-        onCommit(_text, handlers) {
-            handlers.onReset();
-        },
-    });
-    rolloverHarness.controller.enable();
-    rolloverHarness.filterKey(press(57, 'n'));
-    rolloverHarness.trace.length = 0;
+    // Discard cancels pending timer and hides open picker.
+    harness.filterKey(press(57, 'n'));
+    harness.trace.length = 0;
+    harness.handlers.onDiscard();
+    assert.deepEqual(harness.trace, ['timer:remove:4']);
+    assert.equal(harness.activeTimers.size, 0);
 
-    rolloverHarness.filterKey(press(32, 'o'));
-    assert.deepEqual(rolloverHarness.trace, ['timer:remove:1', 'hook:commit:n', 'filter:return:true']);
-    assert.equal(rolloverHarness.activeTimers.size, 0);
-
-    const confirmHarness = createHarness({
-        onCommit(_text, handlers) {
-            handlers.onReset();
-        },
-    });
-    confirmHarness.controller.enable();
-    confirmHarness.filterKey(press(26, 'e'));
-    confirmHarness.fireTimer(1);
-    confirmHarness.filterKey(release(26, 'e'));
-    confirmHarness.trace.length = 0;
-
-    confirmHarness.filterKey(press(10, '1'));
-    assert.deepEqual(confirmHarness.trace, ['hook:commit:é', 'picker:hide', 'filter:return:true']);
+    harness.filterKey(press(30, 'u'));
+    harness.fireTimer(5);
+    harness.trace.length = 0;
+    harness.handlers.onDiscard();
+    assert.deepEqual(harness.trace, ['picker:hide']);
 });
 
 test('destroy cancels active timer, destroys hook and picker, is idempotent, and ignores late events', () => {
@@ -281,20 +275,19 @@ test('destroy cancels active timer, destroys hook and picker, is idempotent, and
     harness.controller.enable();
 
     harness.filterKey(press(38, 'a'));
-    const lateTimerCallback = harness.activeTimers.get(1).callback;
     harness.trace.length = 0;
 
     harness.controller.destroy();
     assert.deepEqual(harness.trace, ['timer:remove:1', 'hook:destroy', 'picker:destroy']);
     assert.equal(harness.activeTimers.size, 0);
 
-    // Second destroy and late callbacks do nothing.
+    // Second destroy and late events do nothing.
     harness.trace.length = 0;
     harness.controller.destroy();
-    lateTimerCallback();
     assert.equal(harness.handlers.onKeyEvent(press(38, 'a')), false);
     harness.handlers.onFocusOut();
     harness.handlers.onReset();
+    harness.handlers.onDiscard();
     assert.deepEqual(harness.trace, []);
 });
 

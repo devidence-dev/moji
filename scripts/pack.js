@@ -2,7 +2,6 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { schemaCompiler } from './tools.js';
 
 function run(command, args, options = {}) {
     const result = spawnSync(command, args, { stdio: 'inherit', ...options });
@@ -11,25 +10,13 @@ function run(command, args, options = {}) {
 }
 const stage = mkdtempSync(join(tmpdir(), 'moji-package-'));
 try {
-    for (const name of [
-        'extension.js',
-        'prefs.js',
-        'metadata.json',
-        'stylesheet.css',
-        'LICENSE',
-        'src',
-        'schemas',
-        'icons',
-    ]) {
+    for (const name of ['extension.js', 'metadata.json', 'stylesheet.css', 'LICENSE', 'src', 'icons']) {
         if (!existsSync(name)) throw new Error(`Required package file missing: ${name}`);
         cpSync(name, join(stage, name), {
             recursive: true,
-            filter: (source) => !source.endsWith('gschemas.compiled') && !source.endsWith('.gitkeep'),
+            filter: (source) => !source.endsWith('.gitkeep'),
         });
     }
-    // Compile only to validate the schema; gnome-extensions install and the Shell compile it on install.
-    run(schemaCompiler(), ['--strict', join(stage, 'schemas')]);
-    rmSync(join(stage, 'schemas', 'gschemas.compiled'), { force: true });
     const { uuid, 'version-name': version } = JSON.parse(readFileSync('metadata.json', 'utf8'));
     if (!uuid || !version) throw new Error('metadata.json needs uuid and version-name');
     mkdirSync('dist', { recursive: true });

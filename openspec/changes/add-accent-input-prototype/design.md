@@ -2,7 +2,7 @@
 
 ## Context
 
-`extension.js` only loads settings; `src/{core,application,platform,ui}` are empty. See `docs/architecture.md`. The development host has no GNOME Shell, so every Shell API below is an **unverified assumption** until checked on a GNOME 50 session.
+`extension.js` has no settings schema in the prototype and only wires the controller lifecycle. See `docs/architecture.md`. The development host has no GNOME Shell, so every Shell API below is an **unverified assumption** until checked on a GNOME 50 session.
 
 ## Goals / Non-Goals
 
@@ -25,7 +25,7 @@ Focus, content purpose and hints are read live from `Main.inputMethod` (`current
 The press of a supported character is consumed and the character committed on release or on the next key. Passing the press through would make the client auto-repeat it, and replacing it later needs surrounding-text deletion, which terminals do not support. Trade-off: the character appears on release.
 
 ### Eligibility
-Decide from the event's Unicode value (layout independent), modifiers, content purpose/hints reported to the input method, and the current input source type (`xkb` only). Anything unknown means pass through. Shift, Caps Lock and AltGr are allowed; Ctrl, Alt and Super are not.
+Decide from the event's Unicode value (layout independent), modifiers, content purpose/hints reported to the input method, active preedit composition state (bypass while composing dead keys, Compose, or `Ctrl+Shift+U`), and the current input source type (`xkb` only). Anything unknown means pass through. Shift, Caps Lock and AltGr are allowed; Ctrl, Alt and Super are not.
 
 ### Structure
 - `src/core/characters.js`: variant map.
@@ -42,7 +42,7 @@ Next to the last cursor rectangle reported to the input method, clamped to the m
 Only the single pending character is held in memory. No logging of key or text values.
 
 ### Lifecycle
-Releases of consumed presses are consumed too. `disable()` removes the override, timeout and actor. The extension declares no `session-modes`, so the Shell disables it on the lock screen.
+Releases of consumed presses are consumed too. Focus loss, input-source changes, and ineligible contexts discard pending and open sessions without inserting text; an application reset closes an open picker without discarding a pending held key. `disable()` removes the override, timeout and actor. The extension declares no `session-modes`, so the Shell disables it on the lock screen.
 
 ## Risks / Trade-offs
 

@@ -29,7 +29,7 @@ Out of scope for the prototype: preferences (delay, language, custom character s
 
 ## Packing and Installing on GNOME 50
 
-Packaging requires GLib's `glib-compile-schemas` and either `zip` or `python3`.
+Packaging requires either `zip` or `python3`.
 
 ```sh
 npm run pack
@@ -51,7 +51,7 @@ gnome-extensions disable moji@devidence.dev
 
 ## Development
 
-Runtime code uses GJS ES modules and native GNOME libraries (`St`, `Clutter`, `GLib`, `Adw`). Node.js is used for tooling and unit tests, with Biome as the only development dependency.
+Runtime code uses GJS ES modules and native GNOME libraries (`St`, `Clutter`, `GLib`). Node.js is used for tooling and unit tests, with Biome as the only development dependency.
 
 ```sh
 npm ci
