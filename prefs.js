@@ -1,5 +1,6 @@
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
@@ -29,6 +30,7 @@ const PICKER_SCALE_KEY = 'picker-scale';
 const PICKER_OPACITY_KEY = 'picker-opacity';
 const SELECTION_OPACITY_KEY = 'selection-opacity';
 const LANGUAGES_KEY = 'languages';
+const SHOW_PANEL_INDICATOR_KEY = 'show-panel-indicator';
 
 const SELECTION_OPTIONS = [
     { name: 'moji-gradient', label: 'Moji gradient' },
@@ -441,6 +443,16 @@ export default class MojiPreferences extends ExtensionPreferences {
         appearanceGroup.add(opacityRow.row);
         appearanceGroup.add(selectionOpacityRow.row);
 
+        const panelGroup = new Adw.PreferencesGroup({
+            title: 'Panel',
+        });
+        const indicatorRow = new Adw.SwitchRow({
+            title: 'Show panel indicator',
+            subtitle: 'Display the Moji icon in the top bar',
+        });
+        settings.bind(SHOW_PANEL_INDICATOR_KEY, indicatorRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        panelGroup.add(indicatorRow);
+
         const languagesPage = new Adw.PreferencesPage({
             title: 'Languages',
             icon_name: 'preferences-desktop-locale-symbolic',
@@ -450,7 +462,8 @@ export default class MojiPreferences extends ExtensionPreferences {
 
         page.add(preview.group);
         page.add(appearanceGroup);
-        window.set_default_size(640, 680);
+        page.add(panelGroup);
+        window.set_default_size(640, 740);
         window.add(page);
         window.add(languagesPage);
 

@@ -46,8 +46,10 @@ export default class MojiExtension extends Extension {
                 timer: createGLibTimer(),
             });
             this._controller.enable();
-            this._indicator = new MojiPanelIndicator(this);
-            Main.panel.addToStatusArea(this.uuid, this._indicator);
+            this._indicatorChangedId = this._settings.connect('changed::show-panel-indicator', () => {
+                this._syncPanelIndicator();
+            });
+            this._syncPanelIndicator();
         } catch (error) {
             this._cleanup();
             throw error;
@@ -58,11 +60,28 @@ export default class MojiExtension extends Extension {
         this._cleanup();
     }
 
+    _syncPanelIndicator() {
+        const showIndicator = this._settings?.get_boolean('show-panel-indicator') ?? true;
+        if (showIndicator) {
+            if (!this._indicator) {
+                this._indicator = new MojiPanelIndicator(this);
+                Main.panel.addToStatusArea(this.uuid, this._indicator);
+            }
+            return;
+        }
+        this._indicator?.destroy();
+        this._indicator = null;
+    }
+
     _cleanup() {
         if (this._languagesChangedId && this._settings) {
             this._settings.disconnect(this._languagesChangedId);
         }
         this._languagesChangedId = 0;
+        if (this._indicatorChangedId && this._settings) {
+            this._settings.disconnect(this._indicatorChangedId);
+        }
+        this._indicatorChangedId = 0;
         this._languages = [];
         this._indicator?.destroy();
         this._indicator = null;
