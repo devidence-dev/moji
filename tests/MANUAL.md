@@ -233,5 +233,9 @@ Record tested environment details, failures, and unsupported application paths b
 
 - Headless GNOME Shell e2e check (keyboard flows, terminal and password bypass, extension-off control) lives in `tests/e2e/`.
 - It runs only on the Ubuntu test laptop (LPX1) over SSH, never in the real session.
-- Expected result: `SUMMARY 12 / 12`. Steps and cleanup are in `tests/e2e/README.md`.
+- Expected result: `SUMMARY 13 / 13`. Steps and cleanup are in `tests/e2e/README.md`.
 - It does not cover picker position or visuals; keep the manual checks above for those.
+
+## Before each release
+
+- [ ] On the test laptop (LPX1), run `tests/e2e` with `./run.sh off` then `./run.sh on`; expect `SUMMARY 13 / 13` on `on`. Reason: `src/platform`, `src/ui` and `extension.js` have no Node tests and rely on GNOME Shell vfuncs and `Main.inputMethod.commit()`, which a Shell update can change.

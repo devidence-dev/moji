@@ -480,6 +480,7 @@ test('discard of a pending key commits it once and its later release is consumed
     assert.deepEqual(up.actions, []);
 });
 
+// Dropping the pending char on focus-out is intentional: it cannot be committed to the new client.
 test('focus loss on a pending key drops it without committing', () => {
     const session = new HoldSession();
 

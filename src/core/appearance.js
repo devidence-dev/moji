@@ -44,8 +44,6 @@ const SELECTION_STYLE_CLASS_MAP = new Map([
     ['system-accent', 'moji-selection-system-accent'],
 ]);
 
-export const SELECTION_STYLES = Object.freeze([...SELECTION_STYLE_CLASS_MAP.keys()]);
-
 export const SELECTION_STYLE_CLASSES = Object.freeze([...SELECTION_STYLE_CLASS_MAP.values()]);
 
 /**
@@ -202,7 +200,7 @@ export function computePickerColors({ appearance, opacity, selectionOpacity } = 
     }
 
     const resolvedOpacity = resolvePickerOpacity(opacity);
-    const resolvedSelectionOpacity = resolveSelectionOpacity(selectionOpacity ?? resolvedOpacity);
+    const resolvedSelectionOpacity = resolveSelectionOpacity(selectionOpacity);
     const bgAlpha = Math.round(resolvedOpacity) / 100;
     const selectionAlpha = Math.round(resolvedSelectionOpacity) / 100;
     const panelBackground = appearance === 'light' ? `rgba(248, 248, 252, ${bgAlpha})` : `rgba(24, 24, 28, ${bgAlpha})`;
