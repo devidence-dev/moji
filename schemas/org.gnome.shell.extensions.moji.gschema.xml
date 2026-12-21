@@ -39,5 +39,11 @@
       <summary>Show panel indicator</summary>
       <description>Show the Moji icon in the GNOME Shell top bar.</description>
     </key>
+    <key name="hold-delay-ms" type="i">
+      <range min="200" max="1000"/>
+      <default>500</default>
+      <summary>Hold delay</summary>
+      <description>Time in milliseconds a key must be held before the accent picker opens (200 to 1000).</description>
+    </key>
   </schema>
 </schemalist>

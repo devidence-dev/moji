@@ -24,6 +24,12 @@ import {
     snapSliderValue,
 } from './src/core/appearance.js';
 import { SUPPORTED_LANGUAGES, resolveLanguages } from './src/core/characters.js';
+import {
+    DEFAULT_HOLD_DELAY_MS,
+    MAX_HOLD_DELAY_MS,
+    MIN_HOLD_DELAY_MS,
+    resolveHoldDelayMs,
+} from './src/core/holdSession.js';
 
 const SELECTION_STYLE_KEY = 'selection-style';
 const PICKER_SCALE_KEY = 'picker-scale';
@@ -31,6 +37,7 @@ const PICKER_OPACITY_KEY = 'picker-opacity';
 const SELECTION_OPACITY_KEY = 'selection-opacity';
 const LANGUAGES_KEY = 'languages';
 const SHOW_PANEL_INDICATOR_KEY = 'show-panel-indicator';
+const HOLD_DELAY_MS_KEY = 'hold-delay-ms';
 
 const SELECTION_OPTIONS = [
     { name: 'moji-gradient', label: 'Moji gradient' },
@@ -292,12 +299,15 @@ function createSliderRow(settings, config) {
         valign: Gtk.Align.CENTER,
     });
 
+    const step = config.step ?? SCALE_STEP;
+    const detent = config.detent ?? 3;
+    const unit = config.unit ?? '%';
     const initialValue = config.resolve(settings.get_int(config.key));
     const adjustment = new Gtk.Adjustment({
         lower: config.min,
         upper: config.max,
-        step_increment: SCALE_STEP,
-        page_increment: SCALE_STEP * 2,
+        step_increment: step,
+        page_increment: step * 2,
     });
     adjustment.set_value(initialValue);
 
@@ -313,16 +323,16 @@ function createSliderRow(settings, config) {
     scale.add_mark(config.defaultValue, Gtk.PositionType.BOTTOM, null);
 
     const valueLabel = new Gtk.Label({
-        label: `${initialValue}%`,
-        width_chars: 4,
+        label: `${initialValue}${unit}`,
+        width_chars: config.widthChars ?? 4,
         xalign: 1,
         css_classes: ['numeric'],
     });
 
     scale.connect('value-changed', () => {
-        const snapped = config.resolve(snapSliderValue(scale.get_value(), config.defaultValue, SCALE_STEP));
+        const snapped = config.resolve(snapSliderValue(scale.get_value(), config.defaultValue, step, detent));
         if (Math.abs(scale.get_value() - snapped) > 0.01) scale.set_value(snapped);
-        valueLabel.label = `${snapped}%`;
+        valueLabel.label = `${snapped}${unit}`;
         if (settings.get_int(config.key) !== snapped) {
             settings.set_int(config.key, snapped);
         }
@@ -334,7 +344,7 @@ function createSliderRow(settings, config) {
 
     const signalId = settings.connect(`changed::${config.key}`, () => {
         const nextValue = config.resolve(settings.get_int(config.key));
-        valueLabel.label = `${nextValue}%`;
+        valueLabel.label = `${nextValue}${unit}`;
         if (Math.round(scale.get_value()) !== nextValue) {
             scale.set_value(nextValue);
         }
@@ -443,15 +453,29 @@ export default class MojiPreferences extends ExtensionPreferences {
         appearanceGroup.add(opacityRow.row);
         appearanceGroup.add(selectionOpacityRow.row);
 
-        const panelGroup = new Adw.PreferencesGroup({
-            title: 'Panel',
+        const generalGroup = new Adw.PreferencesGroup({
+            title: 'General',
+        });
+        const holdDelayRow = createSliderRow(settings, {
+            key: HOLD_DELAY_MS_KEY,
+            title: 'Hold delay',
+            subtitle: 'Time a key must be held before the picker opens',
+            min: MIN_HOLD_DELAY_MS,
+            max: MAX_HOLD_DELAY_MS,
+            defaultValue: DEFAULT_HOLD_DELAY_MS,
+            step: 25,
+            detent: 20,
+            unit: ' ms',
+            widthChars: 7,
+            resolve: resolveHoldDelayMs,
         });
         const indicatorRow = new Adw.SwitchRow({
             title: 'Show panel indicator',
             subtitle: 'Display the Moji icon in the top bar',
         });
         settings.bind(SHOW_PANEL_INDICATOR_KEY, indicatorRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        panelGroup.add(indicatorRow);
+        generalGroup.add(holdDelayRow.row);
+        generalGroup.add(indicatorRow);
 
         const languagesPage = new Adw.PreferencesPage({
             title: 'Languages',
@@ -462,8 +486,8 @@ export default class MojiPreferences extends ExtensionPreferences {
 
         page.add(preview.group);
         page.add(appearanceGroup);
-        page.add(panelGroup);
-        window.set_default_size(640, 740);
+        page.add(generalGroup);
+        window.set_default_size(640, 780);
         window.add(page);
         window.add(languagesPage);
 
@@ -490,6 +514,7 @@ export default class MojiPreferences extends ExtensionPreferences {
             scaleRow.signalId,
             opacityRow.signalId,
             selectionOpacityRow.signalId,
+            holdDelayRow.signalId,
             languages.signalId,
             settings.connect(`changed::${SELECTION_STYLE_KEY}`, updatePreview),
             settings.connect(`changed::${PICKER_SCALE_KEY}`, updatePreview),

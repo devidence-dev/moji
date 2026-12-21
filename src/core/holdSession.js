@@ -1,6 +1,22 @@
 import { getVariants as defaultGetVariants } from './characters.js';
 
 export const DEFAULT_HOLD_DELAY_MS = 500;
+export const MIN_HOLD_DELAY_MS = 200;
+export const MAX_HOLD_DELAY_MS = 1000;
+
+/**
+ * Normalizes a hold-delay setting value (in milliseconds) to an integer within
+ * [MIN_HOLD_DELAY_MS, MAX_HOLD_DELAY_MS], falling back to DEFAULT_HOLD_DELAY_MS.
+ *
+ * @param {number | null | undefined} delayMs
+ * @returns {number}
+ */
+export function resolveHoldDelayMs(delayMs) {
+    if (typeof delayMs !== 'number' || !Number.isFinite(delayMs)) {
+        return DEFAULT_HOLD_DELAY_MS;
+    }
+    return Math.min(MAX_HOLD_DELAY_MS, Math.max(MIN_HOLD_DELAY_MS, Math.round(delayMs)));
+}
 
 export const SESSION_STATE = Object.freeze({
     IDLE: 'idle',
@@ -51,9 +67,18 @@ export class HoldSession {
      * }} [options]
      */
     constructor({ holdDelayMs = DEFAULT_HOLD_DELAY_MS, getVariants = defaultGetVariants } = {}) {
-        this._holdDelayMs = holdDelayMs;
+        this._holdDelayMs = resolveHoldDelayMs(holdDelayMs);
         this._getVariants = getVariants;
         this._consumedKeys = new Set();
+    }
+
+    /**
+     * Updates the hold delay (in milliseconds) used for subsequent key holds.
+     *
+     * @param {number | null | undefined} delayMs
+     */
+    setHoldDelayMs(delayMs) {
+        this._holdDelayMs = resolveHoldDelayMs(delayMs);
     }
 
     /**
