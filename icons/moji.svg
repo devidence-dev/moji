@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>moji</title>
+  <defs>
+    <linearGradient id="moji-gradient" x1="16" y1="16" x2="240" y2="240" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#13D9E5"/>
+      <stop offset="0.5" stop-color="#118CF5"/>
+      <stop offset="1" stop-color="#164FEF"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#moji-gradient)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M111 48l34-28M36 86h184M174 86C164 152 111 199 40 226M78 98c18 60 65 102 140 128"/>
+  </g>
+</svg>

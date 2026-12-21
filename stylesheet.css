@@ -1,12 +1,29 @@
 /* Scoped styles for the Moji accent picker overlay. */
 
+/* Inset blur backdrop keeps Shell.BlurEffect's rectangular bounds inside the rounded corners. */
+.moji-picker-backdrop {
+    margin: 3px;
+}
+
 .moji-picker {
-    background-color: rgba(30, 30, 30, 0.94);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 12px;
+    background-color: rgba(24, 24, 28, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
     padding: 6px;
     spacing: 4px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+.moji-picker.moji-picker-light {
+    background-color: rgba(248, 248, 252, 0.78);
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.moji-picker.moji-picker-high-contrast {
+    background-color: #111111;
+    border: 2px solid #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
 }
 
 .moji-picker-item {
@@ -14,11 +31,6 @@
     padding: 4px 8px;
     border-radius: 8px;
     spacing: 2px;
-}
-
-.moji-picker-item-selected {
-    background-color: rgba(53, 132, 228, 0.9);
-    color: #ffffff;
 }
 
 .moji-picker-char {
@@ -29,13 +41,38 @@
 
 .moji-picker-index {
     font-size: 8pt;
-    color: rgba(246, 245, 244, 0.65);
+    color: rgba(246, 245, 244, 0.72);
 }
 
-.moji-picker-item-selected .moji-picker-char {
+.moji-picker-dark .moji-picker-char {
+    color: #f6f5f4;
+}
+
+.moji-picker-light .moji-picker-char {
+    color: #1c1c1e;
+}
+
+.moji-picker-light .moji-picker-index {
+    color: rgba(28, 28, 30, 0.65);
+}
+
+.moji-picker-high-contrast .moji-picker-char {
     color: #ffffff;
 }
 
+.moji-picker-high-contrast .moji-picker-index {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.moji-picker-item-selected {
+    background-color: -st-accent-color;
+    color: -st-accent-fg-color;
+}
+
+.moji-picker-item-selected .moji-picker-char {
+    color: -st-accent-fg-color;
+}
+
 .moji-picker-item-selected .moji-picker-index {
-    color: rgba(255, 255, 255, 0.9);
+    color: -st-accent-fg-color;
 }

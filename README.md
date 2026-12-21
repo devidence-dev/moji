@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="icons/moji-logo-dark.svg">
+    <img src="icons/moji-logo.svg" width="328" alt="moji logo">
+  </picture>
+</p>
+
 # moji
 
 Type accented and special characters effortlessly.
@@ -12,7 +19,7 @@ Implemented:
 
 - Press-and-hold Spanish accent variants: `a` (`á`), `e` (`é`), `i` (`í`), `o` (`ó`), `u` (`ú`, `ü`), `n` (`ñ`), `?` (`¿`), `!` (`¡`), and uppercase forms (`Á`, `É`, `Í`, `Ó`, `Ú`, `Ü`, `Ñ`).
 - Quick taps insert the plain character on release (or when the next key is pressed during rapid rollover).
-- Holding a supported key for 500 ms opens a non-reactive accent picker near the text cursor (or at the bottom centre of the primary monitor as a fallback).
+- Holding a supported key for 500 ms opens a non-reactive frosted glass accent picker near the text cursor (or near the bottom centre of the focused window, falling back to the primary monitor only when no window is focused). Its appearance follows the system light/dark style, accent colour, and high-contrast mode.
 - Select with number keys (`1`–`9`), or navigate with `Left`/`Right` and confirm with `Enter` or `Space`; press `Escape` to insert the plain character.
 - Intercepts keys only through the GNOME Shell input method for focused, non-sensitive text fields while using a plain `xkb` keyboard layout.
 
@@ -25,7 +32,8 @@ Out of scope for the prototype: preferences (delay, language, custom character s
 - **Applications without Wayland text-input support**: XWayland applications, Electron apps running without Wayland IME/text-input enabled, and games or raw-keyboard apps do not route keystrokes through the Shell input method. They keep normal typing without the accent picker.
 - **Auto-repeat on supported keys**: In focused text fields that use the Shell input method, holding a supported Spanish character (`a`, `e`, `i`, `o`, `u`, `n`, `?`, `!`) opens the picker instead of auto-repeating the key. Unsupported keys keep normal auto-repeat.
 - **PIN fields**: Mutter maps the Wayland `text-input` PIN purpose to `NORMAL` (`Clutter.InputContentPurpose` has no `PIN` member), so PIN fields are only bypassed when the application also sets `HIDDEN_TEXT` or `SENSITIVE_DATA` content hints.
-- **Pre-existing focus on enable**: If a text field is already focused when the extension is enabled, the picker uses the fallback monitor position until the application reports a new cursor rectangle.
+- **Pre-existing focus on enable**: If a text field is already focused when the extension is enabled, the picker uses the focused-window fallback (or the primary monitor if no window is focused) until the application reports a usable cursor rectangle.
+- **Inaccurate application cursor rectangles**: Some applications report a valid-looking but inaccurate cursor rectangle inside the window (for example, Telegram on Qt6/Wayland initially reports a rectangle near the top-left of its client area before the first committed character and updates to the actual caret afterwards). Moji cannot reliably distinguish an inaccurate non-empty rectangle from a real cursor.
 
 ## Packing and Installing on GNOME 50
 

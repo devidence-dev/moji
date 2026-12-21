@@ -10,7 +10,7 @@ function run(command, args, options = {}) {
 }
 const stage = mkdtempSync(join(tmpdir(), 'moji-package-'));
 try {
-    for (const name of ['extension.js', 'metadata.json', 'stylesheet.css', 'LICENSE', 'src', 'icons']) {
+    for (const name of ['extension.js', 'metadata.json', 'stylesheet.css', 'LICENSE', 'src']) {
         if (!existsSync(name)) throw new Error(`Required package file missing: ${name}`);
         cpSync(name, join(stage, name), {
             recursive: true,
