@@ -3,7 +3,12 @@ import test from 'node:test';
 import { AccentController } from '../src/application/accentController.js';
 import { DEFAULT_HOLD_DELAY_MS, HoldSession } from '../src/core/holdSession.js';
 
-function createHarness({ session = new HoldSession(), cursorRect = null, failEnable = false } = {}) {
+function createHarness({
+    session = new HoldSession(),
+    cursorRect = null,
+    failEnable = false,
+    picker: pickerOverride = null,
+} = {}) {
     const trace = [];
     const activeTimers = new Map();
     let nextTimerId = 1;
@@ -27,7 +32,7 @@ function createHarness({ session = new HoldSession(), cursorRect = null, failEna
         },
     };
 
-    const picker = {
+    const picker = pickerOverride ?? {
         show(variants, selectedIndex, rect) {
             trace.push({ op: 'picker:show', variants: [...variants], selectedIndex, cursorRect: rect });
         },
@@ -111,7 +116,7 @@ test('runs all session actions in order and commits before key filter returns', 
     harness.fireTimer(1);
     assert.deepEqual(harness.trace, [
         'hook:getCursorRect',
-        { op: 'picker:show', variants: ['ú', 'ü'], selectedIndex: 0, cursorRect },
+        { op: 'picker:show', variants: ['û', 'ü', 'ù', 'ú', 'ū'], selectedIndex: 0, cursorRect },
     ]);
 
     // Move selection right, then confirm with Enter -> commit runs before hide and before filter returns.
@@ -135,7 +140,7 @@ test('rollover to unsupported key cancels timer and commits strictly before filt
     harness.trace.length = 0;
 
     assert.equal(harness.filterKey(press(38, 'a')), true);
-    assert.equal(harness.filterKey(press(28, 't')), false);
+    assert.equal(harness.filterKey(press(56, 'b')), false);
 
     assert.deepEqual(harness.trace, [
         `timer:add:1:${DEFAULT_HOLD_DELAY_MS}`,
@@ -256,11 +261,11 @@ test('focus out discards, reset keeps pending timer and hides open picker, and d
     harness.handlers.onReset();
     assert.deepEqual(harness.trace, ['picker:hide']);
 
-    // Discard cancels pending timer and hides open picker.
+    // Discard cancels pending timer and commits the pending plain letter; it hides open picker.
     harness.filterKey(press(57, 'n'));
     harness.trace.length = 0;
     harness.handlers.onDiscard();
-    assert.deepEqual(harness.trace, ['timer:remove:4']);
+    assert.deepEqual(harness.trace, ['timer:remove:4', 'hook:commit:n']);
     assert.equal(harness.activeTimers.size, 0);
 
     harness.filterKey(press(30, 'u'));
@@ -278,7 +283,7 @@ test('destroy cancels active timer, destroys hook and picker, is idempotent, and
     harness.trace.length = 0;
 
     harness.controller.destroy();
-    assert.deepEqual(harness.trace, ['timer:remove:1', 'hook:destroy', 'picker:destroy']);
+    assert.deepEqual(harness.trace, ['timer:remove:1', 'hook:commit:a', 'hook:destroy', 'picker:destroy']);
     assert.equal(harness.activeTimers.size, 0);
 
     // Second destroy and late events do nothing.
@@ -291,7 +296,7 @@ test('destroy cancels active timer, destroys hook and picker, is idempotent, and
     assert.deepEqual(harness.trace, []);
 });
 
-test('destroy while picker is open tears down without committing and without removing fired timer', () => {
+test('destroy while picker is open hides it without committing and without removing fired timer', () => {
     const harness = createHarness();
     harness.controller.enable();
 
@@ -300,7 +305,56 @@ test('destroy while picker is open tears down without committing and without rem
     harness.trace.length = 0;
 
     harness.controller.destroy();
-    assert.deepEqual(harness.trace, ['hook:destroy', 'picker:destroy']);
+    assert.deepEqual(harness.trace, ['picker:hide', 'hook:destroy', 'picker:destroy']);
+});
+
+test('destroy commits pending key before hook destroy and leaves no timer behind', () => {
+    const harness = createHarness();
+    harness.controller.enable();
+
+    assert.equal(harness.filterKey(press(38, 'a')), true);
+    harness.trace.length = 0;
+
+    harness.controller.destroy();
+    const commitIndex = harness.trace.indexOf('hook:commit:a');
+    const destroyIndex = harness.trace.indexOf('hook:destroy');
+    assert.ok(commitIndex !== -1, 'Expected pending key to be committed');
+    assert.ok(commitIndex < destroyIndex, 'Commit must happen before hook destroy');
+    assert.equal(harness.activeTimers.size, 0);
+});
+
+test('a throwing picker action does not abort the key handler and the digit still commits', () => {
+    const errors = [];
+    const originalError = console.error;
+    console.error = (...args) => errors.push(args);
+    try {
+        const picker = {
+            show() {},
+            move() {},
+            hide() {
+                throw new Error('hide failed');
+            },
+            destroy() {},
+        };
+        const harness = createHarness({ picker });
+        harness.controller.enable();
+
+        harness.filterKey(press(30, 'u'));
+        harness.fireTimer(1);
+        harness.trace.length = 0;
+
+        let consumed = null;
+        assert.doesNotThrow(() => {
+            consumed = harness.handlers.onKeyEvent(press(3, '2', { pickerDigit: 2 }));
+        });
+        assert.equal(consumed, true);
+        assert.ok(harness.trace.includes('hook:commit:ü'), 'Expected variant to be committed');
+        assert.equal(errors.length, 1);
+        assert.equal(errors[0][0], 'Moji: action failed');
+        assert.equal(errors[0][1], 'hide');
+    } finally {
+        console.error = originalError;
+    }
 });
 
 test('failed enable leaves controller inactive and passes through events', () => {

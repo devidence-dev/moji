@@ -6,10 +6,9 @@ function baseContext(overrides = {}) {
     return {
         hasFocus: true,
         sessionLocked: false,
-        composing: false,
         inputSourceType: 'xkb',
         contentPurpose: 'normal',
-        contentHints: { hiddenText: false, sensitiveData: false, unknown: false },
+        contentHints: { hiddenText: false, sensitiveData: false },
         ...overrides,
     };
 }
@@ -20,23 +19,18 @@ test('focused unlocked xkb non-sensitive contexts are eligible', () => {
     }
 });
 
-test('password, pin, sensitive, and hidden-text contexts are rejected', () => {
+test('password, pin, terminal, sensitive, and hidden-text contexts are rejected', () => {
     assert.equal(isEligibleContext(baseContext({ contentPurpose: 'password' })), false);
     assert.equal(isEligibleContext(baseContext({ contentPurpose: 'pin' })), false);
-    assert.equal(
-        isEligibleContext(baseContext({ contentHints: { hiddenText: true, sensitiveData: false, unknown: false } })),
-        false,
-    );
-    assert.equal(
-        isEligibleContext(baseContext({ contentHints: { hiddenText: false, sensitiveData: true, unknown: false } })),
-        false,
-    );
+    assert.equal(isEligibleContext(baseContext({ contentPurpose: 'terminal' })), false);
+    assert.equal(ALLOWED_CONTENT_PURPOSES.has('terminal'), false);
+    assert.equal(isEligibleContext(baseContext({ contentHints: { hiddenText: true, sensitiveData: false } })), false);
+    assert.equal(isEligibleContext(baseContext({ contentHints: { hiddenText: false, sensitiveData: true } })), false);
 });
 
-test('unfocused, locked, composing, and non-xkb input method contexts are rejected', () => {
+test('unfocused, locked, and non-xkb input method contexts are rejected', () => {
     assert.equal(isEligibleContext(baseContext({ hasFocus: false })), false);
     assert.equal(isEligibleContext(baseContext({ sessionLocked: true })), false);
-    assert.equal(isEligibleContext(baseContext({ composing: true })), false);
     assert.equal(isEligibleContext(baseContext({ inputSourceType: 'ibus' })), false);
     assert.equal(isEligibleContext(baseContext({ inputSourceType: '' })), false);
 });
@@ -47,14 +41,9 @@ test('unknown or missing context values fail closed and pass through', () => {
     assert.equal(isEligibleContext({}), false);
     assert.equal(isEligibleContext(baseContext({ hasFocus: undefined })), false);
     assert.equal(isEligibleContext(baseContext({ sessionLocked: undefined })), false);
-    assert.equal(isEligibleContext(baseContext({ composing: undefined })), false);
     assert.equal(isEligibleContext(baseContext({ inputSourceType: null })), false);
     assert.equal(isEligibleContext(baseContext({ contentPurpose: 'custom-unknown' })), false);
     assert.equal(isEligibleContext(baseContext({ contentPurpose: null })), false);
     assert.equal(isEligibleContext(baseContext({ contentHints: null })), false);
-    assert.equal(
-        isEligibleContext(baseContext({ contentHints: { hiddenText: false, sensitiveData: false, unknown: true } })),
-        false,
-    );
     assert.equal(hasSafeContentHints({ hiddenText: false }), false);
 });

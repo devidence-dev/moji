@@ -8,10 +8,9 @@ import {
     buildEligibilityContext,
     createAllowedModifierMask,
     createPurposeMap,
-    isEligibleModifierState,
-    mapPickerDigit,
     normalizeCursorRect,
 } from '../core/inputContext.js';
+import { buildKeyEvent } from '../core/keyEvent.js';
 
 // Mutter has no Clutter.InputContentPurpose.PIN member (it maps the Wayland PIN purpose to NORMAL).
 const CONTENT_PURPOSE_NAMES = createPurposeMap([
@@ -27,7 +26,6 @@ const CONTENT_PURPOSE_NAMES = createPurposeMap([
     [Clutter.InputContentPurpose.DATE, 'date'],
     [Clutter.InputContentPurpose.TIME, 'time'],
     [Clutter.InputContentPurpose.DATETIME, 'datetime'],
-    [Clutter.InputContentPurpose.TERMINAL, 'terminal'],
 ]);
 
 const CONTENT_HINT_FLAGS = Object.freeze({
@@ -102,24 +100,18 @@ function translateKeyEvent(event) {
     const type = mapEventType(event.type());
     if (!type) return null;
 
-    const keyId = event.get_key_code();
     const keySymbol = event.get_key_symbol();
-
-    const unicode = Clutter.keysym_to_unicode(keySymbol);
-    const character = unicode > 0 ? String.fromCodePoint(unicode) : null;
-
-    const isRepeat = (event.get_flags() & Clutter.EventFlags.FLAG_REPEATED) !== 0;
-
-    return {
+    return buildKeyEvent({
         type,
-        keyId,
-        character,
-        pickerDigit: mapPickerDigit(keyId, character),
-        specialKey: SPECIAL_KEY_NAMES.get(keySymbol) ?? null,
-        isModifier: MODIFIER_KEY_SYMBOLS.has(keySymbol),
-        isRepeat,
-        modifiersEligible: isEligibleModifierState(event.get_state(), ALLOWED_MODIFIER_MASK),
-    };
+        keyId: event.get_key_code(),
+        unicode: Clutter.keysym_to_unicode(keySymbol),
+        keySymbol,
+        flagsRepeated: (event.get_flags() & Clutter.EventFlags.FLAG_REPEATED) !== 0,
+        state: event.get_state(),
+        specialKeys: SPECIAL_KEY_NAMES,
+        modifierKeySymbols: MODIFIER_KEY_SYMBOLS,
+        allowedModifierMask: ALLOWED_MODIFIER_MASK,
+    });
 }
 
 function createFilterKeyOverride(hook) {
@@ -215,7 +207,11 @@ export class InputMethodHook {
     commit(text) {
         if (!this._enabled || typeof text !== 'string' || text.length === 0) return;
         // Unverified at runtime: Main.inputMethod.commit(text) inserts Unicode directly in plain xkb mode.
-        Main.inputMethod.commit(text);
+        try {
+            Main.inputMethod.commit(text);
+        } catch (error) {
+            console.error('Moji: failed to commit text', error);
+        }
     }
 
     /**
@@ -314,16 +310,22 @@ export class InputMethodHook {
     }
 
     _onFilterKeyEvent(event) {
-        if (!this._isEligible()) {
-            if (this._contextWasEligible) this._onDiscard();
+        try {
+            if (!this._isEligible()) {
+                if (this._contextWasEligible) this._onDiscard();
+                return false;
+            }
+            this._contextWasEligible = true;
+
+            const translated = translateKeyEvent(event);
+            if (!translated) return false;
+
+            return Boolean(this._handlers.onKeyEvent?.(translated));
+        } catch (error) {
+            // Fail open: returning false lets the key pass through instead of being swallowed.
+            console.error('Moji: key event handling failed', error);
             return false;
         }
-        this._contextWasEligible = true;
-
-        const translated = translateKeyEvent(event);
-        if (!translated) return false;
-
-        return Boolean(this._handlers.onKeyEvent?.(translated));
     }
 
     _isEligible() {
@@ -336,7 +338,6 @@ export class InputMethodHook {
                 inputSourceType: currentSource ? currentSource.type : null,
                 rawPurpose: Main.inputMethod.content_purpose,
                 rawHints: Main.inputMethod.content_hints,
-                composing: Boolean(Main.inputMethod._preeditVisible && Main.inputMethod._preeditStr),
             },
             CONTEXT_MAPPINGS,
         );

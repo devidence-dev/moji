@@ -111,14 +111,14 @@ test('rapid rollover from supported key to unsupported key commits pending and p
     const session = new HoldSession();
 
     session.handleKeyEvent(press(38, 'a'));
-    const tDown = session.handleKeyEvent(press(28, 't'));
-    assert.equal(tDown.consume, false);
-    assert.deepEqual(tDown.actions, [{ type: 'cancelTimer' }, { type: 'commit', text: 'a' }]);
+    const bDown = session.handleKeyEvent(press(56, 'b'));
+    assert.equal(bDown.consume, false);
+    assert.deepEqual(bDown.actions, [{ type: 'cancelTimer' }, { type: 'commit', text: 'a' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
 
-    // Release of a is still consumed; release of t passes through.
+    // Release of a is still consumed; release of b passes through.
     assert.equal(session.handleKeyEvent(release(38, 'a')).consume, true);
-    assert.equal(session.handleKeyEvent(release(28, 't')).consume, false);
+    assert.equal(session.handleKeyEvent(release(56, 'b')).consume, false);
 });
 
 test('holding opens picker on timeout and keeps picker open after trigger key release', () => {
@@ -126,7 +126,9 @@ test('holding opens picker on timeout and keeps picker open after trigger key re
 
     session.handleKeyEvent(press(30, 'u'));
     const shown = session.handleTimeout();
-    assert.deepEqual(shown.actions, [{ type: 'show', base: 'u', variants: ['ú', 'ü'], selectedIndex: 0 }]);
+    assert.deepEqual(shown.actions, [
+        { type: 'show', base: 'u', variants: ['û', 'ü', 'ù', 'ú', 'ū'], selectedIndex: 0 },
+    ]);
     assert.equal(session.state, SESSION_STATE.OPEN);
     assert.equal(session.selectedIndex, 0);
 
@@ -146,7 +148,7 @@ test('number selection inserts matching variant, closes picker, and consumes num
 
     const select = session.handleKeyEvent(press(10, '1'));
     assert.equal(select.consume, true);
-    assert.deepEqual(select.actions, [{ type: 'commit', text: 'é' }, { type: 'hide' }]);
+    assert.deepEqual(select.actions, [{ type: 'commit', text: 'è' }, { type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
 
     const releaseOne = session.handleKeyEvent(release(10, '1'));
@@ -163,7 +165,7 @@ test('Shift+1 while picker for e is open selects variant by physical key without
 
     const select = session.handleKeyEvent(press(10, '!', { pickerDigit: 1 }));
     assert.equal(select.consume, true);
-    assert.deepEqual(select.actions, [{ type: 'commit', text: 'é' }, { type: 'hide' }]);
+    assert.deepEqual(select.actions, [{ type: 'commit', text: 'è' }, { type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
 
     const releaseOne = session.handleKeyEvent(release(10, '!'));
@@ -180,7 +182,7 @@ test('AZERTY-like unshifted number key and keypad digits select picker variants 
 
     const azertySelect = session.handleKeyEvent(press(10, '&', { pickerDigit: 1 }));
     assert.equal(azertySelect.consume, true);
-    assert.deepEqual(azertySelect.actions, [{ type: 'commit', text: 'é' }, { type: 'hide' }]);
+    assert.deepEqual(azertySelect.actions, [{ type: 'commit', text: 'è' }, { type: 'hide' }]);
     assert.equal(session.handleKeyEvent(release(10, '&')).consume, true);
 
     session.handleKeyEvent(press(30, 'u'));
@@ -200,7 +202,7 @@ test('out-of-range shifted number key acts as non-matching and ineligible modifi
     session.handleTimeout();
     session.handleKeyEvent(release(26, 'e'));
 
-    const outOfRange = session.handleKeyEvent(press(11, '@', { pickerDigit: 2 }));
+    const outOfRange = session.handleKeyEvent(press(18, '(', { pickerDigit: 9 }));
     assert.equal(outOfRange.consume, false);
     assert.deepEqual(outOfRange.actions, [{ type: 'commit', text: 'e' }, { type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
@@ -234,12 +236,12 @@ test('Left and Right navigate variants with wrapping and Enter or Space confirms
     assert.equal(session.selectedIndex, 1);
     assert.equal(session.handleKeyEvent(release(114)).consume, true);
 
-    // Wrapping right back to 0.
+    // Wrapping left back to 4 (last variant of 'u').
     const wrapRight = session.handleKeyEvent(press(114, null, { specialKey: 'Right' }));
-    assert.deepEqual(wrapRight.actions, [{ type: 'move', selectedIndex: 0 }]);
-    assert.equal(session.selectedIndex, 0);
+    assert.deepEqual(wrapRight.actions, [{ type: 'move', selectedIndex: 2 }]);
+    assert.equal(session.selectedIndex, 2);
 
-    // Wrapping left back to 1.
+    // Move left back to index 1 ('ü').
     const wrapLeft = session.handleKeyEvent(press(113, null, { specialKey: 'Left' }));
     assert.deepEqual(wrapLeft.actions, [{ type: 'move', selectedIndex: 1 }]);
     assert.equal(session.selectedIndex, 1);
@@ -290,7 +292,7 @@ test('unsupported key or out-of-range digit while open commits plain char and pa
     session.handleTimeout();
     session.handleKeyEvent(release(26, 'e'));
 
-    const other = session.handleKeyEvent(press(11, '2'));
+    const other = session.handleKeyEvent(press(18, '9'));
     assert.equal(other.consume, false);
     assert.deepEqual(other.actions, [{ type: 'commit', text: 'e' }, { type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
@@ -421,7 +423,7 @@ test('reset keeps pending session alive, hides open picker, and keeps consumed k
     assert.deepEqual(session.handleReset().actions, []);
     assert.equal(session.state, SESSION_STATE.PENDING);
     assert.deepEqual(session.handleTimeout().actions, [
-        { type: 'show', base: 'u', variants: ['ú', 'ü'], selectedIndex: 0 },
+        { type: 'show', base: 'u', variants: ['û', 'ü', 'ù', 'ú', 'ū'], selectedIndex: 0 },
     ]);
     assert.equal(session.state, SESSION_STATE.OPEN);
 
@@ -439,13 +441,13 @@ test('reset keeps pending session alive, hides open picker, and keeps consumed k
     assert.equal(session.handleKeyEvent(release(10, '1')).consume, true);
 });
 
-test('discard clears pending and open sessions without inserting text and keeps consumed keys', () => {
+test('discard commits the pending plain character, clears the session, and keeps consumed keys', () => {
     const session = new HoldSession();
 
     assert.deepEqual(session.handleDiscard().actions, []);
 
     session.handleKeyEvent(press(57, 'n'));
-    assert.deepEqual(session.handleDiscard().actions, [{ type: 'cancelTimer' }]);
+    assert.deepEqual(session.handleDiscard().actions, [{ type: 'cancelTimer' }, { type: 'commit', text: 'n' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
     assert.deepEqual(session.handleTimeout().actions, []);
     assert.equal(session.handleKeyEvent(press(57, 'n', { isRepeat: true })).consume, true);
@@ -456,6 +458,27 @@ test('discard clears pending and open sessions without inserting text and keeps 
     assert.deepEqual(session.handleDiscard().actions, [{ type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
     assert.equal(session.handleKeyEvent(release(57, 'n')).consume, true);
+});
+
+test('discard of a pending key commits it once and its later release is consumed without a second commit', () => {
+    const session = new HoldSession();
+
+    session.handleKeyEvent(press(38, 'a'));
+    const discard = session.handleDiscard();
+    assert.deepEqual(discard.actions, [{ type: 'cancelTimer' }, { type: 'commit', text: 'a' }]);
+    assert.equal(session.state, SESSION_STATE.IDLE);
+
+    const up = session.handleKeyEvent(release(38, 'a'));
+    assert.equal(up.consume, true);
+    assert.deepEqual(up.actions, []);
+});
+
+test('focus loss on a pending key drops it without committing', () => {
+    const session = new HoldSession();
+
+    session.handleKeyEvent(press(38, 'a'));
+    assert.deepEqual(session.handleFocusOut().actions, [{ type: 'cancelTimer' }]);
+    assert.equal(session.state, SESSION_STATE.IDLE);
 });
 
 test('fresh non-repeat key press drops a stale consumed-key entry so its later release passes through', () => {

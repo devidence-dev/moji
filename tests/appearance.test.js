@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    APPEARANCE_PALETTE,
     computePickerColors,
     computePickerMetrics,
     DEFAULT_PICKER_OPACITY,
@@ -247,4 +248,25 @@ test('computePickerColors handles dark, light, high-contrast, independent opacit
         computePickerColors(),
         computePickerColors({ appearance: 'dark', opacity: 75, selectionOpacity: 75 }),
     );
+});
+
+test('appearance palette defines dark, light, and high-contrast modes', () => {
+    assert.deepEqual(Object.keys(APPEARANCE_PALETTE).sort(), ['dark', 'high-contrast', 'light']);
+    for (const mode of Object.values(APPEARANCE_PALETTE)) {
+        assert.equal(Object.isFrozen(mode), true);
+        for (const value of Object.values(mode)) {
+            assert.equal(typeof value, 'string');
+            assert.notEqual(value, '');
+        }
+    }
+    assert.equal(Object.isFrozen(APPEARANCE_PALETTE), true);
+});
+
+test('every appearance palette mode defines a non-empty panel border and shadow', () => {
+    for (const [mode, palette] of Object.entries(APPEARANCE_PALETTE)) {
+        assert.equal(typeof palette.panelBorder, 'string', `${mode} panelBorder`);
+        assert.notEqual(palette.panelBorder.trim(), '', `${mode} panelBorder`);
+        assert.equal(typeof palette.panelShadow, 'string', `${mode} panelShadow`);
+        assert.notEqual(palette.panelShadow.trim(), '', `${mode} panelShadow`);
+    }
 });

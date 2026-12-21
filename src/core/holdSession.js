@@ -139,14 +139,15 @@ export class HoldSession {
     }
 
     /**
-     * Discards any pending or open session (e.g. on layout change, ineligible context, or
-     * extension disable), keeping consumed keys so their trailing releases are not leaked
-     * to the client.
+     * Discards any pending or open session (e.g. on layout change or ineligible context, and on
+     * extension disable via AccentController.destroy()), keeping consumed keys so their trailing
+     * releases are not leaked to the client. A pending key was consumed on press, so its plain
+     * character is committed here rather than lost; an open picker is hidden without committing.
      *
      * @returns {{ actions: readonly object[] }}
      */
     handleDiscard() {
-        return this._discardSession();
+        return this._discardSession({ commitPending: true });
     }
 
     _handleKeyRelease(event) {
@@ -266,11 +267,13 @@ export class HoldSession {
         return { consume: true, actions };
     }
 
-    _discardSession() {
+    _discardSession({ commitPending = false } = {}) {
         const actions = [];
         if (this._pending) {
+            const baseChar = this._pending.baseChar;
             this._pending = null;
             actions.push({ type: 'cancelTimer' });
+            if (commitPending) actions.push({ type: 'commit', text: baseChar });
         } else if (this._open) {
             this._open = null;
             actions.push({ type: 'hide' });

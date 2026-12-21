@@ -12,6 +12,32 @@ export const DEFAULT_SELECTION_OPACITY = 75;
 export const MIN_SELECTION_OPACITY = 30;
 export const MAX_SELECTION_OPACITY = 100;
 
+/**
+ * Per-mode popup palette. panelBorder/panelShadow are applied by picker.js and prefs.js from this table (single source).
+ * unselectedChar/unselectedIndex are only used by the Preferences preview and mirror the .moji-picker-char/.moji-picker-index
+ * colours in stylesheet.css (keep in sync by hand).
+ */
+export const APPEARANCE_PALETTE = Object.freeze({
+    dark: Object.freeze({
+        panelBorder: '1px solid rgba(255, 255, 255, 0.18)',
+        panelShadow: '0 8px 24px rgba(0, 0, 0, 0.42)',
+        unselectedChar: '#f6f5f4',
+        unselectedIndex: 'rgba(246, 245, 244, 0.65)',
+    }),
+    light: Object.freeze({
+        panelBorder: '1px solid rgba(0, 0, 0, 0.14)',
+        panelShadow: '0 8px 24px rgba(0, 0, 0, 0.18)',
+        unselectedChar: '#1c1c1e',
+        unselectedIndex: 'rgba(28, 28, 30, 0.65)',
+    }),
+    'high-contrast': Object.freeze({
+        panelBorder: '2px solid #ffffff',
+        panelShadow: '0 4px 12px rgba(0, 0, 0, 0.65)',
+        unselectedChar: '#ffffff',
+        unselectedIndex: '#f0f0f0',
+    }),
+});
+
 const SELECTION_STYLE_CLASS_MAP = new Map([
     ['moji-gradient', 'moji-selection-gradient'],
     ['monochrome', 'moji-selection-monochrome'],
@@ -48,6 +74,22 @@ export function resolveSelectionStyleClass(selectionStyle) {
 }
 
 /**
+ * Rounds a numeric setting to an integer clamped to [min, max]; non-numeric or non-finite values yield fallback.
+ *
+ * @param {number | null | undefined} value
+ * @param {number} min
+ * @param {number} max
+ * @param {number} fallback
+ * @returns {number}
+ */
+function clampInt(value, min, max, fallback) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return fallback;
+    }
+    return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/**
  * Normalizes a picker-scale setting value to an integer within [MIN_PICKER_SCALE, MAX_PICKER_SCALE],
  * falling back to DEFAULT_PICKER_SCALE for any non-numeric or non-finite value.
  *
@@ -55,10 +97,7 @@ export function resolveSelectionStyleClass(selectionStyle) {
  * @returns {number}
  */
 export function resolvePickerScale(scale) {
-    if (typeof scale !== 'number' || !Number.isFinite(scale)) {
-        return DEFAULT_PICKER_SCALE;
-    }
-    return Math.min(MAX_PICKER_SCALE, Math.max(MIN_PICKER_SCALE, Math.round(scale)));
+    return clampInt(scale, MIN_PICKER_SCALE, MAX_PICKER_SCALE, DEFAULT_PICKER_SCALE);
 }
 
 /**
@@ -69,10 +108,7 @@ export function resolvePickerScale(scale) {
  * @returns {number}
  */
 export function resolvePickerOpacity(opacity) {
-    if (typeof opacity !== 'number' || !Number.isFinite(opacity)) {
-        return DEFAULT_PICKER_OPACITY;
-    }
-    return Math.min(MAX_PICKER_OPACITY, Math.max(MIN_PICKER_OPACITY, Math.round(opacity)));
+    return clampInt(opacity, MIN_PICKER_OPACITY, MAX_PICKER_OPACITY, DEFAULT_PICKER_OPACITY);
 }
 
 /**
@@ -83,10 +119,7 @@ export function resolvePickerOpacity(opacity) {
  * @returns {number}
  */
 export function resolveSelectionOpacity(opacity) {
-    if (typeof opacity !== 'number' || !Number.isFinite(opacity)) {
-        return DEFAULT_SELECTION_OPACITY;
-    }
-    return Math.min(MAX_SELECTION_OPACITY, Math.max(MIN_SELECTION_OPACITY, Math.round(opacity)));
+    return clampInt(opacity, MIN_SELECTION_OPACITY, MAX_SELECTION_OPACITY, DEFAULT_SELECTION_OPACITY);
 }
 
 /**
