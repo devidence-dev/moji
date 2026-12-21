@@ -47,7 +47,7 @@ export function mapContentPurpose(rawPurpose, purposeMap) {
  *
  * @param {unknown} rawHints
  * @param {{ hiddenText: number, sensitiveData: number }} hintFlags
- * @returns {{ hiddenText: boolean, sensitiveData: boolean, unknown: boolean } | null}
+ * @returns {{ hiddenText: boolean, sensitiveData: boolean } | null}
  */
 export function mapContentHints(rawHints, hintFlags) {
     assertNumber(hintFlags?.hiddenText, 'content hint HIDDEN_TEXT');
@@ -60,7 +60,6 @@ export function mapContentHints(rawHints, hintFlags) {
     return {
         hiddenText: (rawHints & hintFlags.hiddenText) !== 0,
         sensitiveData: (rawHints & hintFlags.sensitiveData) !== 0,
-        unknown: false,
     };
 }
 
@@ -112,7 +111,6 @@ export function isEligibleModifierState(rawState, allowedOrIgnoredMask) {
  * @param {{
  *   hasFocus?: unknown,
  *   sessionLocked?: unknown,
- *   composing?: unknown,
  *   inputSourceType?: unknown,
  *   rawPurpose?: unknown,
  *   rawHints?: unknown,
@@ -124,10 +122,9 @@ export function isEligibleModifierState(rawState, allowedOrIgnoredMask) {
  * @returns {{
  *   hasFocus: boolean,
  *   sessionLocked: boolean | undefined,
- *   composing: boolean | undefined,
  *   inputSourceType: string | null,
  *   contentPurpose: string | null,
- *   contentHints: { hiddenText: boolean, sensitiveData: boolean, unknown: boolean } | null,
+ *   contentHints: { hiddenText: boolean, sensitiveData: boolean } | null,
  * }}
  */
 export function buildEligibilityContext(snapshot, mappings) {
@@ -135,7 +132,6 @@ export function buildEligibilityContext(snapshot, mappings) {
         return {
             hasFocus: false,
             sessionLocked: undefined,
-            composing: undefined,
             inputSourceType: null,
             contentPurpose: null,
             contentHints: null,
@@ -145,7 +141,6 @@ export function buildEligibilityContext(snapshot, mappings) {
     return {
         hasFocus: snapshot.hasFocus === true,
         sessionLocked: typeof snapshot.sessionLocked === 'boolean' ? snapshot.sessionLocked : undefined,
-        composing: typeof snapshot.composing === 'boolean' ? snapshot.composing : undefined,
         inputSourceType: typeof snapshot.inputSourceType === 'string' ? snapshot.inputSourceType : null,
         contentPurpose: mapContentPurpose(snapshot.rawPurpose, mappings.purposeMap),
         contentHints: mapContentHints(snapshot.rawHints, mappings.hintFlags),

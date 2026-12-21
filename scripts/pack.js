@@ -26,7 +26,8 @@ try {
             filter: (source) => !source.endsWith('.gitkeep'),
         });
     }
-    run('glib-compile-schemas', ['--strict', join(stage, 'schemas')]);
+    // Validate only: extensions.gnome.org wants uncompiled schemas in the zip.
+    run('glib-compile-schemas', ['--strict', '--dry-run', join(stage, 'schemas')]);
     const { uuid, 'version-name': version } = JSON.parse(readFileSync('metadata.json', 'utf8'));
     if (!uuid || !version) throw new Error('metadata.json needs uuid and version-name');
     mkdirSync('dist', { recursive: true });

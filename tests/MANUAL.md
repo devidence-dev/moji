@@ -226,3 +226,10 @@ Record tested environment details, failures, and unsupported application paths b
   - High contrast with low opacity (`100%` scale, `35%` opacity): stayed opaque `#111111` (`rgba(17,17,17,255)`) with 2 px `#ffffff` border and opaque gradient + 1 px `#ffffff` tile border.
 - **Installation**: Reinstalled packaged zip on `LPX1` via `gnome-extensions install --force` (`Enabled: Yes`, `State: ACTIVE`) for live user logout/login verification (task 4.2).
 - **Live session result (user verified)**: Panel indicator, Preferences window (`Adw.ToggleGroup` tabs, live preview, `Popup size`, `Background opacity`, and `Highlight opacity` sliders), and live picker appearance all passed in the user's real GNOME Shell 50.1 Wayland session.
+
+## Automated headless check
+
+- Headless GNOME Shell e2e check (keyboard flows, terminal and password bypass, extension-off control) lives in `tests/e2e/`.
+- It runs only on the Ubuntu test laptop (LPX1) over SSH, never in the real session.
+- Expected result: `SUMMARY 12 / 12`. Steps and cleanup are in `tests/e2e/README.md`.
+- It does not cover picker position or visuals; keep the manual checks above for those.

@@ -3,6 +3,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {
+    APPEARANCE_PALETTE,
     SELECTION_STYLE_CLASSES,
     computePickerColors,
     computePickerMetrics,
@@ -38,7 +39,8 @@ function resolveAppearance() {
 }
 
 function buildPanelStyle(metrics, colors, mode) {
-    const baseStyle = `padding: ${metrics.panelPaddingPx}px; spacing: ${metrics.panelSpacingPx}px; border-radius: ${metrics.panelRadiusPx}px;`;
+    const { panelBorder, panelShadow } = APPEARANCE_PALETTE[mode];
+    const baseStyle = `padding: ${metrics.panelPaddingPx}px; spacing: ${metrics.panelSpacingPx}px; border-radius: ${metrics.panelRadiusPx}px; border: ${panelBorder}; box-shadow: ${panelShadow};`;
     if (mode === 'high-contrast') {
         return baseStyle;
     }
@@ -152,12 +154,10 @@ export class AccentPicker {
      *     scale?: number | null,
      *     opacity?: number | null,
      *   }) | null,
-     *   getSelectionStyle?: (() => string | null | undefined) | null,
      * }} [options]
      */
-    constructor({ getAppearanceSettings = null, getSelectionStyle = null } = {}) {
+    constructor({ getAppearanceSettings = null } = {}) {
         this._getAppearanceSettings = getAppearanceSettings;
-        this._getSelectionStyle = getSelectionStyle;
     }
 
     /**
@@ -256,9 +256,7 @@ export class AccentPicker {
 
     _applyAppearance() {
         const { mode, styleClass, useBlur } = resolveAppearance();
-        const { selectionStyle, scale, opacity, selectionOpacity } = this._getAppearanceSettings?.() ?? {
-            selectionStyle: this._getSelectionStyle?.(),
-        };
+        const { selectionStyle, scale, opacity, selectionOpacity } = this._getAppearanceSettings?.() ?? {};
         const resolvedSelectionStyle = resolveSelectionStyle(selectionStyle);
         const selectionStyleClass = resolveSelectionStyleClass(resolvedSelectionStyle);
         const metrics = computePickerMetrics(scale);

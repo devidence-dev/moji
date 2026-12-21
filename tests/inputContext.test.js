@@ -17,7 +17,6 @@ const PURPOSE = Object.freeze({
     ALPHA: 1,
     EMAIL: 6,
     PASSWORD: 8,
-    TERMINAL: 12,
 });
 
 const HINTS = Object.freeze({
@@ -53,7 +52,6 @@ const PURPOSE_MAP = createPurposeMap([
     [PURPOSE.ALPHA, 'alpha'],
     [PURPOSE.EMAIL, 'email'],
     [PURPOSE.PASSWORD, 'password'],
-    [PURPOSE.TERMINAL, 'terminal'],
 ]);
 
 const HINT_FLAGS = Object.freeze({
@@ -95,27 +93,22 @@ test('mapContentHints detects sensitive flags, fails closed on bad runtime value
     assert.deepEqual(mapContentHints(HINTS.NONE, HINT_FLAGS), {
         hiddenText: false,
         sensitiveData: false,
-        unknown: false,
     });
     assert.deepEqual(mapContentHints(HINTS.SPELLCHECK | HINTS.AUTO_CAPITALIZATION, HINT_FLAGS), {
         hiddenText: false,
         sensitiveData: false,
-        unknown: false,
     });
     assert.deepEqual(mapContentHints(HINTS.HIDDEN_TEXT, HINT_FLAGS), {
         hiddenText: true,
         sensitiveData: false,
-        unknown: false,
     });
     assert.deepEqual(mapContentHints(HINTS.SENSITIVE_DATA, HINT_FLAGS), {
         hiddenText: false,
         sensitiveData: true,
-        unknown: false,
     });
     assert.deepEqual(mapContentHints(HINTS.HIDDEN_TEXT | HINTS.SENSITIVE_DATA, HINT_FLAGS), {
         hiddenText: true,
         sensitiveData: true,
-        unknown: false,
     });
 
     assert.equal(mapContentHints(null, HINT_FLAGS), null);
@@ -186,7 +179,6 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
         {
             hasFocus: true,
             sessionLocked: false,
-            composing: false,
             inputSourceType: 'xkb',
             rawPurpose: PURPOSE.EMAIL,
             rawHints: HINTS.SPELLCHECK,
@@ -202,39 +194,6 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: true,
                     sessionLocked: 'false',
-                    composing: false,
-                    inputSourceType: 'xkb',
-                    rawPurpose: PURPOSE.NORMAL,
-                    rawHints: HINTS.NONE,
-                },
-                CONTEXT_MAPPINGS,
-            ),
-        ),
-        false,
-    );
-    assert.equal(
-        isEligibleContext(
-            buildEligibilityContext(
-                {
-                    hasFocus: true,
-                    sessionLocked: false,
-                    composing: true,
-                    inputSourceType: 'xkb',
-                    rawPurpose: PURPOSE.NORMAL,
-                    rawHints: HINTS.NONE,
-                },
-                CONTEXT_MAPPINGS,
-            ),
-        ),
-        false,
-    );
-    assert.equal(
-        isEligibleContext(
-            buildEligibilityContext(
-                {
-                    hasFocus: true,
-                    sessionLocked: false,
-                    composing: 'false',
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.NORMAL,
                     rawHints: HINTS.NONE,
@@ -250,7 +209,6 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: false,
                     sessionLocked: false,
-                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.NORMAL,
                     rawHints: HINTS.NONE,
@@ -266,7 +224,6 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: true,
                     sessionLocked: false,
-                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.PASSWORD,
                     rawHints: HINTS.NONE,
@@ -282,7 +239,6 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: true,
                     sessionLocked: false,
-                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.NORMAL,
                     rawHints: HINTS.HIDDEN_TEXT,

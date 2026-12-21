@@ -3,6 +3,7 @@ import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {
+    APPEARANCE_PALETTE,
     DEFAULT_PICKER_OPACITY,
     DEFAULT_PICKER_SCALE,
     DEFAULT_SELECTION_OPACITY,
@@ -62,24 +63,18 @@ function getPreviewBackdropCss(appearance) {
     );
 }
 
+function getPaletteMode(appearance) {
+    return APPEARANCE_PALETTE[appearance] ?? APPEARANCE_PALETTE.dark;
+}
+
 function getPanelBorderCss(appearance) {
-    if (appearance === 'high-contrast') {
-        return 'border: 2px solid #ffffff; box-shadow: none;';
-    }
-    if (appearance === 'light') {
-        return 'border: 1px solid rgba(0, 0, 0, 0.12); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);';
-    }
-    return 'border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);';
+    const { panelBorder, panelShadow } = getPaletteMode(appearance);
+    return `border: ${panelBorder}; box-shadow: ${panelShadow};`;
 }
 
 function getUnselectedTextColors(appearance) {
-    if (appearance === 'high-contrast') {
-        return { char: '#ffffff', index: '#f0f0f0' };
-    }
-    if (appearance === 'light') {
-        return { char: '#1c1c1e', index: 'rgba(28, 28, 30, 0.65)' };
-    }
-    return { char: '#f6f5f4', index: 'rgba(246, 245, 244, 0.65)' };
+    const { unselectedChar, unselectedIndex } = getPaletteMode(appearance);
+    return { char: unselectedChar, index: unselectedIndex };
 }
 
 function getSelectedTileCss(style, appearance, colors) {

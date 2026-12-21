@@ -1,0 +1,88 @@
+# Headless GNOME Shell e2e check for moji, run on the Ubuntu test laptop (LPX1) over SSH.
+# Never run it in the user's real session: it starts its own gnome-shell and D-Bus.
+# See tests/e2e/README.md.
+import os, sys, time, subprocess, signal, json
+import gi
+from gi.repository import Gio, GLib
+T = '/tmp/moji-test'
+EXT = sys.argv[1]            # 'on' | 'off'
+KEY = dict(a=30, e=18, u=22, n=49, b=48, one=2, two=3, enter=28, esc=1, left=105, right=106,
+           space=57, shift=42, ctrl=29, x=45)
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+def call(dest, path, iface, method, args=None, sig=None):
+    return bus.call_sync(dest, path, iface, method, args, None, Gio.DBusCallFlags.NONE, 5000, None)
+env = os.environ
+# settings before the shell starts
+def gs(*a): subprocess.run(['gsettings', *a], check=True)
+gs('set', 'org.gnome.shell', 'enabled-extensions', "['moji@devidence.dev']" if EXT == 'on' else '[]')
+gs('set', 'org.gnome.shell', 'disable-user-extensions', 'false')
+gs('set', 'org.gnome.shell', 'welcome-dialog-last-shown-version', "'999'")
+gs('set', 'org.gnome.desktop.input-sources', 'sources', "[('xkb','us')]")
+shell = subprocess.Popen(['gnome-shell', '--headless', '--no-x11', '--wayland-display', 'moji-wl',
+                          '--virtual-monitor', '1280x800'], stdout=open(f'{T}/shell.log', 'w'), stderr=subprocess.STDOUT)
+try:
+    for _ in range(60):
+        try:
+            call('org.gnome.Mutter.RemoteDesktop', '/org/gnome/Mutter/RemoteDesktop', 'org.freedesktop.DBus.Peer', 'Ping'); break
+        except Exception: time.sleep(0.5)
+    time.sleep(3)
+    rd = lambda m, a=None: call('org.gnome.Mutter.RemoteDesktop', '/org/gnome/Mutter/RemoteDesktop', 'org.gnome.Mutter.RemoteDesktop', m, a)
+    sess = rd('CreateSession').unpack()[0]
+    sc = lambda m, a=None: call('org.gnome.Mutter.RemoteDesktop', sess, 'org.gnome.Mutter.RemoteDesktop.Session', m, a)
+    sc('Start')
+    def k(name, down): sc('NotifyKeyboardKeycode', GLib.Variant('(ub)', (KEY[name], down)))
+    def tap(n, gap=0.04): k(n, True); time.sleep(gap); k(n, False); time.sleep(0.05)
+    k('esc', True); k('esc', False); time.sleep(1)
+    try:
+        ext = call('org.gnome.Shell.Extensions', '/org/gnome/Shell/Extensions', 'org.gnome.Shell.Extensions', 'ListExtensions').unpack()[0]
+        print('EXT STATE', {u: v.get('state') for u, v in ext.items() if 'moji' in u})
+    except Exception as e: print('ext list failed', e)
+    results = []
+    def run_app(purpose, tests):
+        out = f'{T}/out.txt'
+        app = subprocess.Popen(['python3', f'{T}/app.py', out, purpose], env={**env, 'GDK_BACKEND': 'wayland', 'WAYLAND_DISPLAY': 'moji-wl'})
+        time.sleep(4)
+        for name, fn, expect in tests:
+            os.kill(app.pid, signal.SIGUSR1); time.sleep(0.4)
+            fn(); time.sleep(0.6)
+            got = open(out).read()
+            ok = expect(got) if callable(expect) else got == expect
+            results.append((purpose, name, ok, got)); print('PASS' if ok else 'FAIL', purpose, name, repr(got), flush=True)
+        app.terminate(); app.wait(); time.sleep(1)
+    def hold_release(n, hold=0.9): k(n, True); time.sleep(hold); k(n, False); time.sleep(0.1)
+    def t_hold_digit():
+        k('u', True); time.sleep(0.9); k('u', False); time.sleep(0.2); tap('one')
+    def t_hold_digit_while_held():
+        k('n', True); time.sleep(0.9); tap('one'); k('n', False)
+    def t_right_enter():
+        k('u', True); time.sleep(0.9); k('u', False); time.sleep(0.2); tap('right'); tap('enter')
+    def t_esc():
+        k('e', True); time.sleep(0.9); k('e', False); time.sleep(0.2); tap('esc')
+    def t_caps():
+        k('shift', True); tap('a'); k('shift', False)
+    def t_ctrl_a():
+        k('ctrl', True); tap('a'); k('ctrl', False)
+    def t_roll():
+        k('u', True); time.sleep(0.05); k('n', True); time.sleep(0.05); k('u', False); k('n', False)
+    if EXT == 'on':
+        run_app('normal', [
+            ('tap a', lambda: tap('a'), 'a'),
+            ('tap u n', lambda: (tap('u'), tap('n')), 'un'),
+            ('rollover u,n', t_roll, 'un'),
+            ('tap b', lambda: tap('b'), 'b'),
+            ('shift+a', t_caps, 'A'),
+            ('ctrl+a no insert', t_ctrl_a, ''),
+            ('hold u, release, 1', t_hold_digit, 'ú'),
+            ('hold n, 1 while held', t_hold_digit_while_held, 'ñ'),
+            ('hold u, right, enter', t_right_enter, 'ü'),
+            ('hold e, esc', t_esc, 'e'),
+        ])
+        run_app('terminal', [('terminal: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])
+        run_app('password', [('password: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])
+    else:
+        run_app('normal', [('control: hold a repeats', lambda: hold_release('a', 1.2), lambda g: len(g) > 3 and set(g) == {'a'})])
+    print('SUMMARY', sum(1 for r in results if r[2]), '/', len(results))
+finally:
+    shell.terminate()
+    try: shell.wait(10)
+    except Exception: shell.kill()

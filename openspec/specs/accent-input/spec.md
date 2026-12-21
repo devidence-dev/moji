@@ -26,7 +26,7 @@ The system SHALL show the variants of a supported character when its key is held
 
 #### Scenario: Hold lowercase
 - **WHEN** the user holds `u`
-- **THEN** a picker offers `ú` and `ü` and no repeated `u` is inserted
+- **THEN** a picker offers `û`, `ü`, `ù`, `ú`, and `ū`, and no repeated `u` is inserted
 
 #### Scenario: Uppercase
 - **WHEN** the user holds `N` with Shift or Caps Lock
@@ -41,7 +41,7 @@ While the picker is open, the system SHALL let the user select a variant with it
 
 #### Scenario: Number selection
 - **WHEN** the picker for `e` is open and the user presses `1`
-- **THEN** `é` is inserted, the picker closes and no `1` is typed
+- **THEN** `è` is inserted, the picker closes and no `1` is typed
 
 #### Scenario: Escape
 - **WHEN** the user presses Escape

@@ -73,10 +73,15 @@ export class AccentController {
      */
     destroy() {
         if (this._destroyed) return;
+        this._cancelTimer();
+        if (this._enabled) {
+            // Run discard actions while the hook is alive so a pending key is committed, not lost.
+            const { actions } = this._session.handleDiscard();
+            this._runActions(actions);
+        }
         this._destroyed = true;
         this._enabled = false;
         this._cancelTimer();
-        this._session.handleDiscard();
         this._inputHook.destroy();
         this._picker.destroy();
     }
@@ -109,7 +114,12 @@ export class AccentController {
     _runActions(actions) {
         for (const action of actions) {
             if (this._destroyed) return;
-            this._runAction(action);
+            try {
+                this._runAction(action);
+            } catch (error) {
+                // Keep later actions running and keep the error out of the key handler.
+                console.error('Moji: action failed', action.type, error);
+            }
         }
     }
 
