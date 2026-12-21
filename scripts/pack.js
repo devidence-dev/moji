@@ -10,13 +10,23 @@ function run(command, args, options = {}) {
 }
 const stage = mkdtempSync(join(tmpdir(), 'moji-package-'));
 try {
-    for (const name of ['extension.js', 'metadata.json', 'stylesheet.css', 'LICENSE', 'src']) {
+    for (const name of [
+        'extension.js',
+        'prefs.js',
+        'metadata.json',
+        'stylesheet.css',
+        'LICENSE',
+        'src',
+        'icons',
+        'schemas',
+    ]) {
         if (!existsSync(name)) throw new Error(`Required package file missing: ${name}`);
         cpSync(name, join(stage, name), {
             recursive: true,
             filter: (source) => !source.endsWith('.gitkeep'),
         });
     }
+    run('glib-compile-schemas', ['--strict', join(stage, 'schemas')]);
     const { uuid, 'version-name': version } = JSON.parse(readFileSync('metadata.json', 'utf8'));
     if (!uuid || !version) throw new Error('metadata.json needs uuid and version-name');
     mkdirSync('dist', { recursive: true });

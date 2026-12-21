@@ -22,10 +22,12 @@ Implemented:
 - Holding a supported key for 500 ms opens a non-reactive frosted glass accent picker near the text cursor (or near the bottom centre of the focused window, falling back to the primary monitor only when no window is focused). Its appearance follows the system light/dark style, accent colour, and high-contrast mode.
 - Select with number keys (`1`–`9`), or navigate with `Left`/`Right` and confirm with `Enter` or `Space`; press `Escape` to insert the plain character.
 - Intercepts keys only through the GNOME Shell input method for focused, non-sensitive text fields while using a plain `xkb` keyboard layout.
+- Top-bar panel indicator (`icons/moji-symbolic.svg`) with a menu entry to open Preferences, removed cleanly when the extension is disabled.
+- GTK4/Libadwaita Preferences window, persisted via GSettings (`org.gnome.shell.extensions.moji`), with a live picker preview, segmented highlight selector (`Moji gradient` default, `Monochrome`, `System accent`), popup size slider (`75%`–`150%`, default `100%`), background opacity slider (`30%`–`100%`, default `75%`), and highlight opacity slider (`30%`–`100%`, default `75%`; high contrast remains opaque).
 
 GNOME Shell 50 runtime, keyboard, and graphical behaviour have not been verified on a live GNOME 50 session yet. See [tests/MANUAL.md](tests/MANUAL.md) for the pending manual verification checklist.
 
-Out of scope for the prototype: preferences (delay, language, custom character sets), languages other than Spanish, pointer selection, and localization.
+Out of scope for the prototype: hold-delay tuning, language/character-set selection, custom colour pickers, pointer selection, panel disable toggle, and localization.
 
 ## Unsupported Applications and Known Limits
 
@@ -37,7 +39,7 @@ Out of scope for the prototype: preferences (delay, language, custom character s
 
 ## Packing and Installing on GNOME 50
 
-Packaging requires either `zip` or `python3`.
+Packaging requires `glib-compile-schemas` (to compile the GSettings schema) and either `zip` or `python3`.
 
 ```sh
 npm run pack

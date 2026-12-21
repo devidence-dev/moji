@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.moji" path="/org/gnome/shell/extensions/moji/">
+    <key name="selection-style" type="s">
+      <choices>
+        <choice value="moji-gradient"/>
+        <choice value="monochrome"/>
+        <choice value="system-accent"/>
+      </choices>
+      <default>'moji-gradient'</default>
+      <summary>Selection highlight style</summary>
+      <description>Visual style used to highlight the selected character in the popup: moji-gradient, monochrome, or system-accent.</description>
+    </key>
+    <key name="picker-scale" type="i">
+      <range min="75" max="150"/>
+      <default>100</default>
+      <summary>Popup picker scale</summary>
+      <description>Percentage scale applied to the popup picker dimensions and font sizes (75 to 150).</description>
+    </key>
+    <key name="picker-opacity" type="i">
+      <range min="30" max="100"/>
+      <default>75</default>
+      <summary>Background opacity</summary>
+      <description>Background opacity percentage for the popup picker panel (30 to 100). Ignored in high-contrast mode.</description>
+    </key>
+    <key name="selection-opacity" type="i">
+      <range min="30" max="100"/>
+      <default>75</default>
+      <summary>Highlight opacity</summary>
+      <description>Opacity percentage for the selected character highlight (30 to 100). Ignored in high-contrast mode.</description>
+    </key>
+  </schema>
+</schemalist>
