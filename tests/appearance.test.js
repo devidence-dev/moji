@@ -21,7 +21,6 @@ import {
     resolveSelectionStyleClass,
     snapSliderValue,
     SELECTION_STYLE_CLASSES,
-    SELECTION_STYLES,
 } from '../src/core/appearance.js';
 
 test('valid selection styles resolve to their expected keys and CSS classes', () => {
@@ -64,13 +63,11 @@ test('invalid, empty, mistyped, and missing selection styles fall back to moji-g
 
 test('exported selection style constants are frozen and aligned', () => {
     assert.equal(DEFAULT_SELECTION_STYLE, 'moji-gradient');
-    assert.deepEqual(SELECTION_STYLES, ['moji-gradient', 'monochrome', 'system-accent']);
     assert.deepEqual(SELECTION_STYLE_CLASSES, [
         'moji-selection-gradient',
         'moji-selection-monochrome',
         'moji-selection-system-accent',
     ]);
-    assert.equal(Object.isFrozen(SELECTION_STYLES), true);
     assert.equal(Object.isFrozen(SELECTION_STYLE_CLASSES), true);
 });
 

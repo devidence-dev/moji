@@ -207,11 +207,7 @@ export class InputMethodHook {
     commit(text) {
         if (!this._enabled || typeof text !== 'string' || text.length === 0) return;
         // Unverified at runtime: Main.inputMethod.commit(text) inserts Unicode directly in plain xkb mode.
-        try {
-            Main.inputMethod.commit(text);
-        } catch (error) {
-            console.error('Moji: failed to commit text', error);
-        }
+        Main.inputMethod.commit(text);
     }
 
     /**

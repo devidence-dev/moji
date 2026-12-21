@@ -1,7 +1,6 @@
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {
@@ -23,7 +22,7 @@ import {
     resolveSelectionStyle,
     snapSliderValue,
 } from './src/core/appearance.js';
-import { SUPPORTED_LANGUAGES, resolveLanguages } from './src/core/characters.js';
+import { SUPPORTED_LANGUAGES } from './src/core/characters.js';
 import {
     DEFAULT_HOLD_DELAY_MS,
     MAX_HOLD_DELAY_MS,
@@ -368,7 +367,7 @@ function createLanguagesGroup(settings) {
     });
 
     const syncFromSettings = () => {
-        const activeCodes = new Set(resolveLanguages(settings.get_strv(LANGUAGES_KEY), GLib.get_language_names()));
+        const activeCodes = new Set(settings.get_strv(LANGUAGES_KEY));
         isSyncing = true;
         try {
             for (const { code, row } of rows) {
