@@ -90,6 +90,21 @@ function clampInt(value, min, max, fallback) {
 }
 
 /**
+ * Snaps a raw slider value to the nearest step, with a "detent" that pulls values within
+ * `detent` of the default onto the default so it is easy to land on.
+ *
+ * @param {number} raw
+ * @param {number} defaultValue
+ * @param {number} step
+ * @param {number} [detent]
+ * @returns {number}
+ */
+export function snapSliderValue(raw, defaultValue, step, detent = 3) {
+    if (Math.abs(raw - defaultValue) <= detent) return defaultValue;
+    return Math.round(raw / step) * step;
+}
+
+/**
  * Normalizes a picker-scale setting value to an integer within [MIN_PICKER_SCALE, MAX_PICKER_SCALE],
  * falling back to DEFAULT_PICKER_SCALE for any non-numeric or non-finite value.
  *

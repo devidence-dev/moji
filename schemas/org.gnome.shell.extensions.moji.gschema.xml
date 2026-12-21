@@ -29,5 +29,10 @@
       <summary>Highlight opacity</summary>
       <description>Opacity percentage for the selected character highlight (30 to 100). Ignored in high-contrast mode.</description>
     </key>
+    <key name="languages" type="as">
+      <default>[]</default>
+      <summary>Preferred languages</summary>
+      <description>Language codes whose accented characters appear first in the picker. When empty, follows the system locale.</description>
+    </key>
   </schema>
 </schemalist>

@@ -1,5 +1,6 @@
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {
@@ -19,12 +20,15 @@ import {
     resolvePickerScale,
     resolveSelectionOpacity,
     resolveSelectionStyle,
+    snapSliderValue,
 } from './src/core/appearance.js';
+import { SUPPORTED_LANGUAGES, resolveLanguages } from './src/core/characters.js';
 
 const SELECTION_STYLE_KEY = 'selection-style';
 const PICKER_SCALE_KEY = 'picker-scale';
 const PICKER_OPACITY_KEY = 'picker-opacity';
 const SELECTION_OPACITY_KEY = 'selection-opacity';
+const LANGUAGES_KEY = 'languages';
 
 const SELECTION_OPTIONS = [
     { name: 'moji-gradient', label: 'Moji gradient' },
@@ -314,7 +318,8 @@ function createSliderRow(settings, config) {
     });
 
     scale.connect('value-changed', () => {
-        const snapped = config.resolve(Math.round(scale.get_value() / SCALE_STEP) * SCALE_STEP);
+        const snapped = config.resolve(snapSliderValue(scale.get_value(), config.defaultValue, SCALE_STEP));
+        if (Math.abs(scale.get_value() - snapped) > 0.01) scale.set_value(snapped);
         valueLabel.label = `${snapped}%`;
         if (settings.get_int(config.key) !== snapped) {
             settings.set_int(config.key, snapped);
@@ -334,6 +339,51 @@ function createSliderRow(settings, config) {
     });
 
     return { row, signalId };
+}
+
+function createLanguagesGroup(settings) {
+    const group = new Adw.PreferencesGroup({
+        title: 'Languages',
+        description:
+            'When several languages use the same key, the one higher in this list comes first. With none selected, Moji follows the system language.',
+    });
+
+    let isSyncing = false;
+    const rows = SUPPORTED_LANGUAGES.map((lang) => {
+        const row = new Adw.SwitchRow({ title: lang.label });
+        group.add(row);
+        return { code: lang.code, row };
+    });
+
+    const syncFromSettings = () => {
+        const activeCodes = new Set(resolveLanguages(settings.get_strv(LANGUAGES_KEY), GLib.get_language_names()));
+        isSyncing = true;
+        try {
+            for (const { code, row } of rows) {
+                const nextActive = activeCodes.has(code);
+                if (row.active !== nextActive) {
+                    row.active = nextActive;
+                }
+            }
+        } finally {
+            isSyncing = false;
+        }
+    };
+
+    for (const { row } of rows) {
+        row.connect('notify::active', () => {
+            if (isSyncing) return;
+            const enabledCodes = rows.filter((entry) => entry.row.active).map((entry) => entry.code);
+            settings.set_strv(LANGUAGES_KEY, enabledCodes);
+            // Same stored value emits no 'changed' signal; resync so rows show what is active.
+            syncFromSettings();
+        });
+    }
+
+    syncFromSettings();
+    const signalId = settings.connect(`changed::${LANGUAGES_KEY}`, syncFromSettings);
+
+    return { group, signalId };
 }
 
 export default class MojiPreferences extends ExtensionPreferences {
@@ -391,10 +441,18 @@ export default class MojiPreferences extends ExtensionPreferences {
         appearanceGroup.add(opacityRow.row);
         appearanceGroup.add(selectionOpacityRow.row);
 
+        const languagesPage = new Adw.PreferencesPage({
+            title: 'Languages',
+            icon_name: 'preferences-desktop-locale-symbolic',
+        });
+        const languages = createLanguagesGroup(settings);
+        languagesPage.add(languages.group);
+
         page.add(preview.group);
         page.add(appearanceGroup);
         window.set_default_size(640, 680);
         window.add(page);
+        window.add(languagesPage);
 
         const updatePreview = () => {
             const appearance = getAppearance(styleManager);
@@ -419,6 +477,7 @@ export default class MojiPreferences extends ExtensionPreferences {
             scaleRow.signalId,
             opacityRow.signalId,
             selectionOpacityRow.signalId,
+            languages.signalId,
             settings.connect(`changed::${SELECTION_STYLE_KEY}`, updatePreview),
             settings.connect(`changed::${PICKER_SCALE_KEY}`, updatePreview),
             settings.connect(`changed::${PICKER_OPACITY_KEY}`, updatePreview),

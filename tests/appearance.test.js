@@ -19,6 +19,7 @@ import {
     resolveSelectionOpacity,
     resolveSelectionStyle,
     resolveSelectionStyleClass,
+    snapSliderValue,
     SELECTION_STYLE_CLASSES,
     SELECTION_STYLES,
 } from '../src/core/appearance.js';
@@ -269,4 +270,13 @@ test('every appearance palette mode defines a non-empty panel border and shadow'
         assert.equal(typeof palette.panelShadow, 'string', `${mode} panelShadow`);
         assert.notEqual(palette.panelShadow.trim(), '', `${mode} panelShadow`);
     }
+});
+
+test('snapSliderValue pulls values near the default onto it and otherwise rounds to the step', () => {
+    assert.equal(snapSliderValue(97, 100, 5), 100);
+    assert.equal(snapSliderValue(103, 100, 5), 100);
+    assert.equal(snapSliderValue(96, 100, 5), 95);
+    assert.equal(snapSliderValue(104, 100, 5), 105);
+    assert.equal(snapSliderValue(30, 75, 5), 30);
+    assert.equal(snapSliderValue(74.4, 75, 5), 75);
 });
