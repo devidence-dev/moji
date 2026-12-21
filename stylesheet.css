@@ -64,15 +64,80 @@
     color: rgba(255, 255, 255, 0.85);
 }
 
-.moji-picker-item-selected {
+.moji-picker.moji-selection-gradient .moji-picker-item-selected {
+    background-gradient-direction: horizontal;
+    background-gradient-start: rgba(19, 217, 229, 0.75);
+    background-gradient-end: rgba(22, 79, 239, 0.75);
+    color: #ffffff;
+}
+
+.moji-picker.moji-selection-system-accent .moji-picker-item-selected {
     background-color: -st-accent-color;
     color: -st-accent-fg-color;
 }
 
-.moji-picker-item-selected .moji-picker-char {
+.moji-picker.moji-selection-gradient .moji-picker-item-selected .moji-picker-char {
+    color: #ffffff;
+}
+
+.moji-picker.moji-selection-gradient .moji-picker-item-selected .moji-picker-index {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.moji-picker.moji-selection-system-accent .moji-picker-item-selected .moji-picker-char,
+.moji-picker.moji-selection-system-accent .moji-picker-item-selected .moji-picker-index {
     color: -st-accent-fg-color;
 }
 
-.moji-picker-item-selected .moji-picker-index {
+.moji-picker.moji-picker-dark.moji-selection-monochrome .moji-picker-item-selected {
+    background-color: #f6f5f4;
+    color: #1c1c1e;
+}
+
+.moji-picker.moji-picker-light.moji-selection-monochrome .moji-picker-item-selected {
+    background-color: #1c1c1e;
+    color: #f6f5f4;
+}
+
+.moji-picker.moji-picker-high-contrast.moji-selection-monochrome .moji-picker-item-selected {
+    background-color: #ffffff;
+    color: #111111;
+}
+
+.moji-picker.moji-picker-high-contrast.moji-selection-gradient .moji-picker-item-selected {
+    background-gradient-direction: horizontal;
+    background-gradient-start: #13d9e5;
+    background-gradient-end: #164fef;
+    border: 1px solid #ffffff;
+    color: #ffffff;
+}
+
+.moji-picker.moji-picker-high-contrast.moji-selection-system-accent .moji-picker-item-selected {
+    background-color: -st-accent-color;
+    color: -st-accent-fg-color;
+}
+
+.moji-picker.moji-picker-dark.moji-selection-monochrome .moji-picker-item-selected .moji-picker-char,
+.moji-picker.moji-picker-dark.moji-selection-monochrome .moji-picker-item-selected .moji-picker-index {
+    color: #1c1c1e;
+}
+
+.moji-picker.moji-picker-light.moji-selection-monochrome .moji-picker-item-selected .moji-picker-char,
+.moji-picker.moji-picker-light.moji-selection-monochrome .moji-picker-item-selected .moji-picker-index {
+    color: #f6f5f4;
+}
+
+.moji-picker.moji-picker-high-contrast.moji-selection-monochrome .moji-picker-item-selected .moji-picker-char,
+.moji-picker.moji-picker-high-contrast.moji-selection-monochrome .moji-picker-item-selected .moji-picker-index {
+    color: #111111;
+}
+
+.moji-picker.moji-picker-high-contrast.moji-selection-gradient .moji-picker-item-selected .moji-picker-char,
+.moji-picker.moji-picker-high-contrast.moji-selection-gradient .moji-picker-item-selected .moji-picker-index {
+    color: #ffffff;
+}
+
+.moji-picker.moji-picker-high-contrast.moji-selection-system-accent .moji-picker-item-selected .moji-picker-char,
+.moji-picker.moji-picker-high-contrast.moji-selection-system-accent .moji-picker-item-selected .moji-picker-index {
     color: -st-accent-fg-color;
 }

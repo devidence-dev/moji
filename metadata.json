@@ -4,5 +4,6 @@
   "description": "Type accented and special characters effortlessly.",
   "version-name": "0.0.0",
   "url": "https://github.com/devidence-dev/moji",
+  "settings-schema": "org.gnome.shell.extensions.moji",
   "shell-version": ["50"]
 }

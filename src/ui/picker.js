@@ -2,6 +2,13 @@ import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {
+    SELECTION_STYLE_CLASSES,
+    computePickerColors,
+    computePickerMetrics,
+    resolveSelectionStyle,
+    resolveSelectionStyleClass,
+} from '../core/appearance.js';
 import { computePickerPosition } from '../core/placement.js';
 
 const PICKER_STYLE_CLASS = 'moji-picker';
@@ -22,12 +29,68 @@ const BLUR_BRIGHTNESS = 1.0;
 function resolveAppearance() {
     const stSettings = St.Settings.get();
     if (stSettings.high_contrast) {
-        return { styleClass: HIGH_CONTRAST_STYLE_CLASS, useBlur: false };
+        return { mode: 'high-contrast', styleClass: HIGH_CONTRAST_STYLE_CLASS, useBlur: false };
     }
     if (stSettings.color_scheme === St.SystemColorScheme.PREFER_DARK) {
-        return { styleClass: DARK_STYLE_CLASS, useBlur: true };
+        return { mode: 'dark', styleClass: DARK_STYLE_CLASS, useBlur: true };
     }
-    return { styleClass: LIGHT_STYLE_CLASS, useBlur: true };
+    return { mode: 'light', styleClass: LIGHT_STYLE_CLASS, useBlur: true };
+}
+
+function buildPanelStyle(metrics, colors, mode) {
+    const baseStyle = `padding: ${metrics.panelPaddingPx}px; spacing: ${metrics.panelSpacingPx}px; border-radius: ${metrics.panelRadiusPx}px;`;
+    if (mode === 'high-contrast') {
+        return baseStyle;
+    }
+    return `${baseStyle} background-color: ${colors.panelBackground};`;
+}
+
+function buildItemBaseStyle(metrics) {
+    return `min-width: ${metrics.itemMinWidthPx}px; padding: ${metrics.itemPaddingVPx}px ${metrics.itemPaddingHPx}px; border-radius: ${metrics.itemRadiusPx}px; spacing: ${metrics.itemSpacingPx}px;`;
+}
+
+function buildSelectedGradientStyle(baseStyle, colors) {
+    const gradientStyle = `background-gradient-direction: horizontal; background-gradient-start: ${colors.gradientStart}; background-gradient-end: ${colors.gradientEnd};`;
+    return baseStyle ? `${baseStyle} ${gradientStyle}` : gradientStyle;
+}
+
+function appendInlineStyle(baseStyle, extraStyle) {
+    return baseStyle ? `${baseStyle} ${extraStyle}` : extraStyle;
+}
+
+function buildSystemAccentStyle(baseStyle, selectedItem, selectionAlpha) {
+    if (selectionAlpha >= 1) {
+        return baseStyle;
+    }
+    selectedItem.set_style(baseStyle);
+    selectedItem.ensure_style();
+    const bg = selectedItem.get_theme_node().get_background_color();
+    if (bg.alpha <= 0) {
+        return baseStyle;
+    }
+    return appendInlineStyle(
+        baseStyle,
+        `background-color: rgba(${bg.red}, ${bg.green}, ${bg.blue}, ${selectionAlpha});`,
+    );
+}
+
+function buildSelectedItemStyle(baseStyle, selectedItem, style, colors, mode) {
+    if (!colors) {
+        return baseStyle;
+    }
+    if (style === 'moji-gradient') {
+        return buildSelectedGradientStyle(baseStyle, colors);
+    }
+    if (mode === 'high-contrast') {
+        return baseStyle;
+    }
+    if (style === 'monochrome') {
+        return appendInlineStyle(baseStyle, `background-color: ${colors.monochromeBackground};`);
+    }
+    if (style === 'system-accent') {
+        return buildSystemAccentStyle(baseStyle, selectedItem, colors.selectionAlpha);
+    }
+    return baseStyle;
 }
 
 function getScaledBlurRadius() {
@@ -35,7 +98,7 @@ function getScaledBlurRadius() {
     return Math.round(BLUR_RADIUS * scaleFactor);
 }
 
-function createVariantItem(variant, index) {
+function createVariantItem(variant, index, metrics) {
     const item = new St.BoxLayout({
         orientation: Clutter.Orientation.VERTICAL,
         style_class: ITEM_STYLE_CLASS,
@@ -55,6 +118,12 @@ function createVariantItem(variant, index) {
         x_align: Clutter.ActorAlign.CENTER,
     });
 
+    if (metrics) {
+        item.set_style(buildItemBaseStyle(metrics));
+        charLabel.set_style(`font-size: ${metrics.charFontSizePt}pt;`);
+        indexLabel.set_style(`font-size: ${metrics.indexFontSizePt}pt;`);
+    }
+
     item.add_child(charLabel);
     item.add_child(indexLabel);
     return item;
@@ -71,6 +140,25 @@ export class AccentPicker {
     _items = [];
     _selectedIndex = -1;
     _destroyed = false;
+    _currentMetrics = null;
+    _currentColors = null;
+    _currentSelectionStyle = null;
+    _currentMode = null;
+
+    /**
+     * @param {{
+     *   getAppearanceSettings?: (() => {
+     *     selectionStyle?: string | null,
+     *     scale?: number | null,
+     *     opacity?: number | null,
+     *   }) | null,
+     *   getSelectionStyle?: (() => string | null | undefined) | null,
+     * }} [options]
+     */
+    constructor({ getAppearanceSettings = null, getSelectionStyle = null } = {}) {
+        this._getAppearanceSettings = getAppearanceSettings;
+        this._getSelectionStyle = getSelectionStyle;
+    }
 
     /**
      * Shows numbered variants near the cursor rectangle, or falls back to the focused window or primary monitor.
@@ -118,6 +206,10 @@ export class AccentPicker {
         this._destroyed = true;
         this._items = [];
         this._selectedIndex = -1;
+        this._currentMetrics = null;
+        this._currentColors = null;
+        this._currentSelectionStyle = null;
+        this._currentMode = null;
 
         if (!this._container) return;
         this._removeBlur();
@@ -163,7 +255,21 @@ export class AccentPicker {
     }
 
     _applyAppearance() {
-        const { styleClass, useBlur } = resolveAppearance();
+        const { mode, styleClass, useBlur } = resolveAppearance();
+        const { selectionStyle, scale, opacity, selectionOpacity } = this._getAppearanceSettings?.() ?? {
+            selectionStyle: this._getSelectionStyle?.(),
+        };
+        const resolvedSelectionStyle = resolveSelectionStyle(selectionStyle);
+        const selectionStyleClass = resolveSelectionStyleClass(resolvedSelectionStyle);
+        const metrics = computePickerMetrics(scale);
+        const colors = computePickerColors({ appearance: mode, opacity, selectionOpacity });
+
+        this._currentMetrics = metrics;
+        this._currentColors = colors;
+        this._currentSelectionStyle = resolvedSelectionStyle;
+        this._currentMode = mode;
+
+        this._panel.set_style(buildPanelStyle(metrics, colors, mode));
 
         for (const variantClass of APPEARANCE_STYLE_CLASSES) {
             if (variantClass !== styleClass) {
@@ -171,6 +277,13 @@ export class AccentPicker {
             }
         }
         this._panel.add_style_class_name(styleClass);
+
+        for (const candidateClass of SELECTION_STYLE_CLASSES) {
+            if (candidateClass !== selectionStyleClass) {
+                this._panel.remove_style_class_name(candidateClass);
+            }
+        }
+        this._panel.add_style_class_name(selectionStyleClass);
 
         this._removeBlur();
         if (useBlur) {
@@ -195,7 +308,7 @@ export class AccentPicker {
     _rebuildItems(variants) {
         this._clearItems();
         for (let i = 0; i < variants.length; i++) {
-            const item = createVariantItem(variants[i], i);
+            const item = createVariantItem(variants[i], i, this._currentMetrics);
             this._items.push(item);
             this._panel.add_child(item);
         }
@@ -208,13 +321,27 @@ export class AccentPicker {
     }
 
     _applySelection(selectedIndex) {
+        const baseStyle = this._currentMetrics ? buildItemBaseStyle(this._currentMetrics) : null;
+
         if (this._selectedIndex >= 0 && this._selectedIndex < this._items.length) {
-            this._items[this._selectedIndex].remove_style_class_name(SELECTED_ITEM_STYLE_CLASS);
+            const previousItem = this._items[this._selectedIndex];
+            previousItem.remove_style_class_name(SELECTED_ITEM_STYLE_CLASS);
+            previousItem.set_style(baseStyle);
         }
 
         if (selectedIndex >= 0 && selectedIndex < this._items.length) {
             this._selectedIndex = selectedIndex;
-            this._items[selectedIndex].add_style_class_name(SELECTED_ITEM_STYLE_CLASS);
+            const selectedItem = this._items[selectedIndex];
+            selectedItem.add_style_class_name(SELECTED_ITEM_STYLE_CLASS);
+            selectedItem.set_style(
+                buildSelectedItemStyle(
+                    baseStyle,
+                    selectedItem,
+                    this._currentSelectionStyle,
+                    this._currentColors,
+                    this._currentMode,
+                ),
+            );
         } else {
             this._selectedIndex = -1;
         }
