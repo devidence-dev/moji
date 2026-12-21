@@ -401,24 +401,34 @@ test('focus loss discards pending and open sessions without inserting text and c
     assert.equal(session.handleKeyEvent(release(10, '1')).consume, false);
 });
 
-test('reset discards pending and open sessions without inserting text and keeps consumed keys', () => {
+test('reset keeps pending session alive, hides open picker, and keeps consumed keys', () => {
     const session = new HoldSession();
 
     assert.deepEqual(session.handleTimeout().actions, []);
     assert.deepEqual(session.handleReset().actions, []);
 
+    // Reset while pending does not discard the hold; quick release still commits the plain letter.
     session.handleKeyEvent(press(57, 'n'));
-    assert.deepEqual(session.handleReset().actions, [{ type: 'cancelTimer' }]);
+    assert.deepEqual(session.handleReset().actions, []);
+    assert.equal(session.state, SESSION_STATE.PENDING);
+    const nUp = session.handleKeyEvent(release(57, 'n'));
+    assert.equal(nUp.consume, true);
+    assert.deepEqual(nUp.actions, [{ type: 'cancelTimer' }, { type: 'commit', text: 'n' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
-    assert.deepEqual(session.handleTimeout().actions, []);
-    assert.equal(session.handleKeyEvent(press(57, 'n', { isRepeat: true })).consume, true);
-    assert.equal(session.handleKeyEvent(release(57, 'n')).consume, true);
 
-    session.handleKeyEvent(press(57, 'n'));
-    session.handleTimeout();
+    // Reset while pending also lets timeout still open the picker.
+    session.handleKeyEvent(press(30, 'u'));
+    assert.deepEqual(session.handleReset().actions, []);
+    assert.equal(session.state, SESSION_STATE.PENDING);
+    assert.deepEqual(session.handleTimeout().actions, [
+        { type: 'show', base: 'u', variants: ['ú', 'ü'], selectedIndex: 0 },
+    ]);
+    assert.equal(session.state, SESSION_STATE.OPEN);
+
+    // Reset while open hides the picker and keeps consumed keys.
     assert.deepEqual(session.handleReset().actions, [{ type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
-    assert.equal(session.handleKeyEvent(release(57, 'n')).consume, true);
+    assert.equal(session.handleKeyEvent(release(30, 'u')).consume, true);
 
     // A reset triggered during picker confirmation still consumes the confirming key's release.
     session.handleKeyEvent(press(26, 'e'));
@@ -427,6 +437,25 @@ test('reset discards pending and open sessions without inserting text and keeps 
     session.handleKeyEvent(press(10, '1', { pickerDigit: 1 }));
     assert.deepEqual(session.handleReset().actions, []);
     assert.equal(session.handleKeyEvent(release(10, '1')).consume, true);
+});
+
+test('discard clears pending and open sessions without inserting text and keeps consumed keys', () => {
+    const session = new HoldSession();
+
+    assert.deepEqual(session.handleDiscard().actions, []);
+
+    session.handleKeyEvent(press(57, 'n'));
+    assert.deepEqual(session.handleDiscard().actions, [{ type: 'cancelTimer' }]);
+    assert.equal(session.state, SESSION_STATE.IDLE);
+    assert.deepEqual(session.handleTimeout().actions, []);
+    assert.equal(session.handleKeyEvent(press(57, 'n', { isRepeat: true })).consume, true);
+    assert.equal(session.handleKeyEvent(release(57, 'n')).consume, true);
+
+    session.handleKeyEvent(press(57, 'n'));
+    session.handleTimeout();
+    assert.deepEqual(session.handleDiscard().actions, [{ type: 'hide' }]);
+    assert.equal(session.state, SESSION_STATE.IDLE);
+    assert.equal(session.handleKeyEvent(release(57, 'n')).consume, true);
 });
 
 test('fresh non-repeat key press drops a stale consumed-key entry so its later release passes through', () => {
@@ -444,9 +473,9 @@ test('fresh non-repeat key press drops a stale consumed-key entry so its later r
     assert.equal(session.handleKeyEvent(press(10, '1', { isRepeat: true, pickerDigit: 1 })).consume, false);
     assert.equal(session.handleKeyEvent(release(10, '1')).consume, false);
 
-    // Same when a consumed key is kept across a reset and later pressed with an ineligible modifier (e.g. Ctrl+a).
+    // Same when a consumed key is kept across a discard and later pressed with an ineligible modifier (e.g. Ctrl+a).
     session.handleKeyEvent(press(38, 'a'));
-    session.handleReset();
+    session.handleDiscard();
     const ctrlA = session.handleKeyEvent(press(38, 'a', { modifiersEligible: false }));
     assert.equal(ctrlA.consume, false);
     assert.equal(session.handleKeyEvent(release(38, 'a')).consume, false);

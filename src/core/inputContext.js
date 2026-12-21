@@ -64,20 +64,6 @@ export function mapContentHints(rawHints, hintFlags) {
     };
 }
 
-const REQUIRED_MODIFIER_KEYS = Object.freeze([
-    'shift',
-    'capsLock',
-    'numLock',
-    'altGr',
-    'ctrl',
-    'alt',
-    'super',
-    'mod4',
-    'meta',
-    'hyper',
-    'mod3',
-]);
-
 function combineRequiredMasks(masks, label) {
     if (!Array.isArray(masks)) {
         throw new TypeError(`Missing or invalid mask list for ${label}`);
@@ -90,78 +76,34 @@ function combineRequiredMasks(masks, label) {
     return combined;
 }
 
-function validateModifierMasks(modifierMasks) {
-    if (!modifierMasks || typeof modifierMasks !== 'object') {
-        throw new TypeError('modifierMasks must be an object');
-    }
-    for (const key of REQUIRED_MODIFIER_KEYS) {
-        assertNumber(modifierMasks[key], `modifier ${key}`);
-    }
+/**
+ * Builds a validated bitmask of modifier bits that are allowed or ignored during interception.
+ * Throws if either list or any configured mask constant is missing or invalid.
+ *
+ * @param {number[]} allowedMasks
+ * @param {number[]} ignoredMasks
+ * @returns {number}
+ */
+export function createAllowedModifierMask(allowedMasks, ignoredMasks) {
+    const allowed = combineRequiredMasks(allowedMasks, 'allowed modifiers');
+    const ignored = combineRequiredMasks(ignoredMasks, 'ignored modifiers');
+    return allowed | ignored;
 }
 
 /**
- * Maps a raw runtime Clutter modifier bitmask to normalized modifier booleans, or null when invalid.
- * Throws if any configured modifier mask constant is missing.
+ * Reports whether a raw runtime modifier bitmask contains only allowed or ignored bits.
+ * Throws if the configured allowed-modifier mask is missing or invalid; invalid runtime states return false.
  *
  * @param {unknown} rawState
- * @param {{
- *   shift: number,
- *   capsLock: number,
- *   numLock: number,
- *   altGr: number,
- *   ctrl: number,
- *   alt: number,
- *   super: number,
- *   mod4: number,
- *   meta: number,
- *   hyper: number,
- *   mod3: number,
- *   ignored: number[],
- * }} modifierMasks
- * @returns {{
- *   shift: boolean,
- *   capsLock: boolean,
- *   numLock: boolean,
- *   altGr: boolean,
- *   ctrl: boolean,
- *   alt: boolean,
- *   super: boolean,
- *   meta: boolean,
- *   hyper: boolean,
- *   unknown: boolean,
- * } | null}
+ * @param {number} allowedOrIgnoredMask
+ * @returns {boolean}
  */
-export function mapModifiers(rawState, modifierMasks) {
-    validateModifierMasks(modifierMasks);
-    const ignoredMask = combineRequiredMasks(modifierMasks.ignored, 'ignored modifiers');
-
-    if (!isNonNegativeInteger(rawState)) {
-        return null;
+export function isEligibleModifierState(rawState, allowedOrIgnoredMask) {
+    assertNumber(allowedOrIgnoredMask, 'allowed modifier mask');
+    if (!isNonNegativeInteger(rawState) || rawState > 0xffffffff) {
+        return false;
     }
-
-    const allowedMask = modifierMasks.shift | modifierMasks.capsLock | modifierMasks.numLock | modifierMasks.altGr;
-    const superMask = modifierMasks.super | modifierMasks.mod4;
-    const disallowedMask =
-        modifierMasks.ctrl |
-        modifierMasks.alt |
-        superMask |
-        modifierMasks.meta |
-        modifierMasks.hyper |
-        modifierMasks.mod3;
-
-    const unknownBits = rawState & ~(allowedMask | disallowedMask | ignoredMask);
-    return {
-        shift: (rawState & modifierMasks.shift) !== 0,
-        capsLock: (rawState & modifierMasks.capsLock) !== 0,
-        numLock: (rawState & modifierMasks.numLock) !== 0,
-        altGr: (rawState & modifierMasks.altGr) !== 0,
-        ctrl: (rawState & modifierMasks.ctrl) !== 0,
-        alt: (rawState & modifierMasks.alt) !== 0,
-        super: (rawState & superMask) !== 0,
-        meta: (rawState & modifierMasks.meta) !== 0,
-        hyper: (rawState & modifierMasks.hyper) !== 0,
-        unknown: unknownBits !== 0 || (rawState & modifierMasks.mod3) !== 0,
-    };
+    return (rawState & ~allowedOrIgnoredMask) === 0;
 }
 
 /**
@@ -170,6 +112,7 @@ export function mapModifiers(rawState, modifierMasks) {
  * @param {{
  *   hasFocus?: unknown,
  *   sessionLocked?: unknown,
+ *   composing?: unknown,
  *   inputSourceType?: unknown,
  *   rawPurpose?: unknown,
  *   rawHints?: unknown,
@@ -181,6 +124,7 @@ export function mapModifiers(rawState, modifierMasks) {
  * @returns {{
  *   hasFocus: boolean,
  *   sessionLocked: boolean | undefined,
+ *   composing: boolean | undefined,
  *   inputSourceType: string | null,
  *   contentPurpose: string | null,
  *   contentHints: { hiddenText: boolean, sensitiveData: boolean, unknown: boolean } | null,
@@ -191,6 +135,7 @@ export function buildEligibilityContext(snapshot, mappings) {
         return {
             hasFocus: false,
             sessionLocked: undefined,
+            composing: undefined,
             inputSourceType: null,
             contentPurpose: null,
             contentHints: null,
@@ -200,6 +145,7 @@ export function buildEligibilityContext(snapshot, mappings) {
     return {
         hasFocus: snapshot.hasFocus === true,
         sessionLocked: typeof snapshot.sessionLocked === 'boolean' ? snapshot.sessionLocked : undefined,
+        composing: typeof snapshot.composing === 'boolean' ? snapshot.composing : undefined,
         inputSourceType: typeof snapshot.inputSourceType === 'string' ? snapshot.inputSourceType : null,
         contentPurpose: mapContentPurpose(snapshot.rawPurpose, mappings.purposeMap),
         contentHints: mapContentHints(snapshot.rawHints, mappings.hintFlags),

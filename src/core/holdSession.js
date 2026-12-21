@@ -126,12 +126,26 @@ export class HoldSession {
     }
 
     /**
-     * Discards the current session when the input method is reset, keeping consumed keys so
-     * their trailing releases are not leaked to the client.
+     * Handles an application-initiated input-method reset: closes an open picker without
+     * inserting text, leaves a pending hold intact so quick taps still commit cleanly, and
+     * keeps consumed keys so trailing releases are not leaked to the client.
      *
      * @returns {{ actions: readonly object[] }}
      */
     handleReset() {
+        if (!this._open) return NO_ACTIONS;
+        this._open = null;
+        return { actions: [{ type: 'hide' }] };
+    }
+
+    /**
+     * Discards any pending or open session (e.g. on layout change, ineligible context, or
+     * extension disable), keeping consumed keys so their trailing releases are not leaked
+     * to the client.
+     *
+     * @returns {{ actions: readonly object[] }}
+     */
+    handleDiscard() {
         return this._discardSession();
     }
 

@@ -66,6 +66,10 @@ The system SHALL NOT intercept keys pressed with Ctrl, Alt, Super or AltGr-level
 - **WHEN** AltGr produces a character without variants
 - **THEN** it is typed normally
 
+#### Scenario: Active preedit composition
+- **WHEN** the input method is composing preedit text (such as a dead key sequence like Spanish `´` + `a`, Compose key, or `Ctrl+Shift+U`)
+- **THEN** the extension does not intercept keys
+
 ### Requirement: Sensitive and unfocused contexts are bypassed
 The system SHALL NOT intercept keys in password fields, fields marked hidden or sensitive, in locked sessions, or without a focused input-method text field.
 
@@ -74,11 +78,15 @@ The system SHALL NOT intercept keys in password fields, fields marked hidden or 
 - **THEN** the key behaves as without the extension
 
 ### Requirement: Focus loss discards the session
-The system SHALL close the picker and insert nothing when the text field loses focus or is reset.
+The system SHALL discard both pending and open sessions without inserting text when focus is lost, the input source changes, or the context becomes ineligible, while an application reset SHALL close an open picker without discarding a pending held key.
 
 #### Scenario: Window switch
 - **WHEN** focus moves to another window while the picker is open
 - **THEN** the picker closes and no character is inserted anywhere
+
+#### Scenario: Application reset
+- **WHEN** the application resets the input method while a held key is pending
+- **THEN** the pending key is kept and commits on release, whereas an open picker closes without inserting text
 
 ### Requirement: Privacy and cleanup
 The system SHALL NOT log, store or transmit typed text, and SHALL remove its hooks, timers and picker when disabled.

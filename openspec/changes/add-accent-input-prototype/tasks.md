@@ -8,7 +8,7 @@
 ## 2. Input adapter
 
 - [x] 2.1 Add `src/platform/inputMethodHook.js` (override, eligibility, commit, cursor rectangle, full restore); put pure eligibility logic where `npm test` covers it; verify `npm test` and `npm run check`.
-- [ ] 2.2 (GNOME session) Verify key consumption, commit and password bypass on GNOME 50; record results in `tests/MANUAL.md`.
+- [ ] 2.2 (GNOME session) Verify key consumption, commit, password bypass, dead-key / Compose / `Ctrl+Shift+U` preedit composition bypass, and fast-typing application resets on GNOME 50; record results in `tests/MANUAL.md`.
 
 ## 3. Picker and integration
 

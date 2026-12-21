@@ -3,11 +3,12 @@ import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extensi
 import { InputMethod } from 'resource:///org/gnome/shell/misc/inputMethod.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { getInputSourceManager } from 'resource:///org/gnome/shell/ui/status/keyboard.js';
-import { isEligibleContext, isEligibleModifiers } from '../core/eligibility.js';
+import { isEligibleContext } from '../core/eligibility.js';
 import {
     buildEligibilityContext,
+    createAllowedModifierMask,
     createPurposeMap,
-    mapModifiers,
+    isEligibleModifierState,
     mapPickerDigit,
     normalizeCursorRect,
 } from '../core/inputContext.js';
@@ -39,27 +40,22 @@ const CONTEXT_MAPPINGS = Object.freeze({
     hintFlags: CONTENT_HINT_FLAGS,
 });
 
-const MODIFIER_MASKS = Object.freeze({
-    shift: Clutter.ModifierType.SHIFT_MASK,
-    capsLock: Clutter.ModifierType.LOCK_MASK,
-    numLock: Clutter.ModifierType.MOD2_MASK,
-    altGr: Clutter.ModifierType.MOD5_MASK,
-    ctrl: Clutter.ModifierType.CONTROL_MASK,
-    alt: Clutter.ModifierType.MOD1_MASK,
-    super: Clutter.ModifierType.SUPER_MASK,
-    mod4: Clutter.ModifierType.MOD4_MASK,
-    meta: Clutter.ModifierType.META_MASK,
-    hyper: Clutter.ModifierType.HYPER_MASK,
-    mod3: Clutter.ModifierType.MOD3_MASK,
-    ignored: Object.freeze([
+const ALLOWED_MODIFIER_MASK = createAllowedModifierMask(
+    [
+        Clutter.ModifierType.SHIFT_MASK,
+        Clutter.ModifierType.LOCK_MASK,
+        Clutter.ModifierType.MOD2_MASK,
+        Clutter.ModifierType.MOD5_MASK,
+    ],
+    [
         Clutter.ModifierType.BUTTON1_MASK,
         Clutter.ModifierType.BUTTON2_MASK,
         Clutter.ModifierType.BUTTON3_MASK,
         Clutter.ModifierType.BUTTON4_MASK,
         Clutter.ModifierType.BUTTON5_MASK,
         Clutter.ModifierType.RELEASE_MASK,
-    ]),
-});
+    ],
+);
 
 const SPECIAL_KEY_NAMES = new Map([
     [Clutter.KEY_Escape, 'Escape'],
@@ -122,7 +118,7 @@ function translateKeyEvent(event) {
         specialKey: SPECIAL_KEY_NAMES.get(keySymbol) ?? null,
         isModifier: MODIFIER_KEY_SYMBOLS.has(keySymbol),
         isRepeat,
-        modifiersEligible: isEligibleModifiers(mapModifiers(event.get_state(), MODIFIER_MASKS)),
+        modifiersEligible: isEligibleModifierState(event.get_state(), ALLOWED_MODIFIER_MASK),
     };
 }
 
@@ -186,6 +182,7 @@ export class InputMethodHook {
      *   onKeyEvent?: (event: object) => boolean,
      *   onFocusOut?: () => void,
      *   onReset?: () => void,
+     *   onDiscard?: () => void,
      * }} [handlers]
      */
     constructor(handlers = {}) {
@@ -289,7 +286,7 @@ export class InputMethodHook {
     _connectInputSourceManager() {
         this._inputSourceManager = getInputSourceManager();
         this._sourceChangedId = this._inputSourceManager.connect('current-source-changed', () => {
-            this._onReset();
+            this._onDiscard();
         });
     }
 
@@ -300,8 +297,12 @@ export class InputMethodHook {
     }
 
     _onReset() {
-        this._contextWasEligible = false;
         this._handlers.onReset?.();
+    }
+
+    _onDiscard() {
+        this._contextWasEligible = false;
+        this._handlers.onDiscard?.();
     }
 
     _onCursorLocation(rect) {
@@ -309,18 +310,12 @@ export class InputMethodHook {
     }
 
     _resetIfIneligible() {
-        if (this._contextWasEligible && !this._isEligible()) {
-            this._contextWasEligible = false;
-            this._handlers.onReset?.();
-        }
+        if (this._contextWasEligible && !this._isEligible()) this._onDiscard();
     }
 
     _onFilterKeyEvent(event) {
         if (!this._isEligible()) {
-            if (this._contextWasEligible) {
-                this._contextWasEligible = false;
-                this._handlers.onReset?.();
-            }
+            if (this._contextWasEligible) this._onDiscard();
             return false;
         }
         this._contextWasEligible = true;
@@ -341,6 +336,7 @@ export class InputMethodHook {
                 inputSourceType: currentSource ? currentSource.type : null,
                 rawPurpose: Main.inputMethod.content_purpose,
                 rawHints: Main.inputMethod.content_hints,
+                composing: Boolean(Main.inputMethod._preeditVisible && Main.inputMethod._preeditStr),
             },
             CONTEXT_MAPPINGS,
         );

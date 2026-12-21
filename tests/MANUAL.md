@@ -6,7 +6,7 @@ None of the runtime graphical or keyboard behaviours below have been verified lo
 
 ## Packing and Installing on GNOME 50
 
-1. Build the extension archive (requires `glib-compile-schemas` and `zip` or `python3`):
+1. Build the extension archive (requires `zip` or `python3`):
 
    ```sh
    npm run pack
@@ -69,25 +69,26 @@ Every scenario from `openspec/changes/add-accent-input-prototype/specs/accent-in
 | Shortcuts and input methods are preserved     | Shortcut                                      | Hold `Ctrl+A`: the application receives the shortcut unchanged                                                                                                                         | Pending |
 | Shortcuts and input methods are preserved     | Composing input method                        | Switch active input source to an input method engine (non-`xkb`): the extension intercepts nothing                                                                                     | Pending |
 | Shortcuts and input methods are preserved     | Character produced with AltGr                 | Press AltGr to produce a character without variants: it is typed normally                                                                                                              | Pending |
+| Shortcuts and input methods are preserved     | Active preedit composition                    | Use dead keys (e.g. Spanish `´` + `a`), Compose key, or `Ctrl+Shift+U`: produces `á` (or the composed sequence) via IBus without Moji intercepting `a`                                 | Pending |
 | Sensitive and unfocused contexts are bypassed | Password field                                | Hold `a` in a password field or a field with hidden-text/sensitive hints: behaves as without the extension (PIN fields are only bypassed when they set hidden-text or sensitive hints) | Pending |
 | Sensitive and unfocused contexts are bypassed | Unfocused and locked session                  | Hold `a` with no focused text field and on the lock screen: nothing is intercepted and extension is disabled on lock                                                                   | Pending |
 | Focus loss discards the session               | Window switch                                 | Move focus to another window while the picker is open: picker closes and no character is inserted anywhere                                                                             | Pending |
+| Focus loss discards the session               | Application reset                             | Trigger an app reset while a key is pending (e.g. fast typing `ba`) vs while the picker is open: pending `a` is kept and commits on release; open picker closes without inserting text | Pending |
 | Privacy and cleanup                           | Disable while open                            | Disable the extension while the picker is open: picker disappears and typing behaves as before the extension was enabled                                                               | Pending |
 
 ## Platform, UI, and Lifecycle Checks
 
-| Check                                                                                                                                | Status  |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| Install the generated extension package on GNOME 50                                                                                  | Pending |
-| Enable and disable repeatedly without Shell errors or warnings in `journalctl`                                                       | Pending |
-| Open the native GTK4/Libadwaita preferences window                                                                                   | Pending |
-| Verify key consumption, `Main.inputMethod.commit()`, and password bypass on GNOME 50 (task 2.2 spike)                                | Pending |
-| Shift+number: open picker on US layout, hold Shift+1 (variant selected, no new session); check AZERTY-like and `Ctrl+1` pass-through | Pending |
-| After committing a character, typing the next one quickly is not lost due to a client input method reset (test in GTK, VTE, Firefox) | Pending |
-| Picker appears near the text cursor, clamped to the active monitor (including multi-monitor and near screen edges)                   | Pending |
-| Picker falls back to the bottom centre of the primary monitor when no cursor rectangle is reported                                   | Pending |
-| Picker never steals keyboard focus or blocks pointer input (non-reactive top chrome)                                                 | Pending |
-| Confirm no typed characters or key codes appear in `journalctl` output                                                               | Pending |
-| Verify unsupported applications (XWayland, Electron without Wayland IME) keep normal typing without errors                           | Pending |
+| Check                                                                                                                                                  | Status  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| Install the generated extension package on GNOME 50                                                                                                    | Pending |
+| Enable and disable repeatedly without Shell errors or warnings in `journalctl`                                                                         | Pending |
+| Verify key consumption, `Main.inputMethod.commit()`, password bypass, dead-key/preedit bypass, and fast-typing app resets on GNOME 50 (task 2.2 spike) | Pending |
+| Shift+number: open picker on US layout, hold Shift+1 (variant selected, no new session); check AZERTY-like and `Ctrl+1` pass-through                   | Pending |
+| After committing a character, typing the next one quickly is not lost due to a client input method reset (test in GTK, VTE, Firefox)                   | Pending |
+| Picker appears near the text cursor, clamped to the active monitor (including multi-monitor and near screen edges)                                     | Pending |
+| Picker falls back to the bottom centre of the primary monitor when no cursor rectangle is reported                                                     | Pending |
+| Picker never steals keyboard focus or blocks pointer input (non-reactive top chrome)                                                                   | Pending |
+| Confirm no typed characters or key codes appear in `journalctl` output                                                                                 | Pending |
+| Verify unsupported applications (XWayland, Electron without Wayland IME) keep normal typing without errors                                             | Pending |
 
 Record tested environment details, failures, and unsupported application paths below when executed.

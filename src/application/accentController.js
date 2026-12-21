@@ -4,8 +4,6 @@
  */
 export class AccentController {
     _timerId = 0;
-    _timerToken = 0;
-    _resetGeneration = 0;
     _enabled = false;
     _destroyed = false;
 
@@ -15,6 +13,7 @@ export class AccentController {
      *     onKeyEvent: (event: object) => boolean,
      *     onFocusOut: () => void,
      *     onReset: () => void,
+     *     onDiscard: () => void,
      *   }) => {
      *     enable: () => void,
      *     commit: (text: string) => void,
@@ -26,6 +25,7 @@ export class AccentController {
      *     handleTimeout: () => { actions: readonly object[] },
      *     handleFocusOut: () => { actions: readonly object[] },
      *     handleReset: () => { actions: readonly object[] },
+     *     handleDiscard: () => { actions: readonly object[] },
      *   },
      *   picker: {
      *     show: (variants: readonly string[], selectedIndex: number, cursorRect: object | null) => void,
@@ -48,6 +48,7 @@ export class AccentController {
             onKeyEvent: (event) => this._onKeyEvent(event),
             onFocusOut: () => this._onFocusOut(),
             onReset: () => this._onReset(),
+            onDiscard: () => this._onDiscard(),
         });
     }
 
@@ -74,9 +75,8 @@ export class AccentController {
         if (this._destroyed) return;
         this._destroyed = true;
         this._enabled = false;
-        this._resetGeneration += 1;
         this._cancelTimer();
-        this._session.handleReset();
+        this._session.handleDiscard();
         this._inputHook.destroy();
         this._picker.destroy();
     }
@@ -90,30 +90,32 @@ export class AccentController {
 
     _onFocusOut() {
         if (!this._enabled || this._destroyed) return;
-        this._resetGeneration += 1;
         const { actions } = this._session.handleFocusOut();
         this._runActions(actions);
     }
 
     _onReset() {
         if (!this._enabled || this._destroyed) return;
-        this._resetGeneration += 1;
         const { actions } = this._session.handleReset();
         this._runActions(actions);
     }
 
+    _onDiscard() {
+        if (!this._enabled || this._destroyed) return;
+        const { actions } = this._session.handleDiscard();
+        this._runActions(actions);
+    }
+
     _runActions(actions) {
-        const generation = this._resetGeneration;
         for (const action of actions) {
             if (this._destroyed) return;
-            this._runAction(action, generation);
+            this._runAction(action);
         }
     }
 
-    _runAction(action, generation) {
+    _runAction(action) {
         switch (action.type) {
             case 'armTimer':
-                if (this._resetGeneration !== generation) return;
                 this._armTimer(action.delayMs);
                 return;
             case 'cancelTimer':
@@ -138,9 +140,8 @@ export class AccentController {
 
     _armTimer(delayMs) {
         this._cancelTimer();
-        const token = ++this._timerToken;
         this._timerId = this._timer.add(delayMs, () => {
-            if (this._destroyed || !this._enabled || token !== this._timerToken) return;
+            if (this._destroyed || !this._enabled) return;
             this._timerId = 0;
             const { actions } = this._session.handleTimeout();
             this._runActions(actions);
@@ -148,7 +149,6 @@ export class AccentController {
     }
 
     _cancelTimer() {
-        this._timerToken += 1;
         if (this._timerId === 0) return;
         const id = this._timerId;
         this._timerId = 0;
