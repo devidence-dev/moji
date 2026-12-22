@@ -1,44 +1,23 @@
-export const DEFAULT_SELECTION_STYLE = 'moji-gradient';
+import { CORNER_RADIUS, PICKER_SIZES } from '../ui/tokens.js';
+
+export const DEFAULT_SELECTION_STYLE = 'glass';
 
 export const DEFAULT_PICKER_SCALE = 100;
 export const MIN_PICKER_SCALE = 75;
 export const MAX_PICKER_SCALE = 150;
 
-export const DEFAULT_PICKER_OPACITY = 75;
-export const MIN_PICKER_OPACITY = 30;
-export const MAX_PICKER_OPACITY = 100;
+export const DEFAULT_PICKER_TRANSLUCENCY = 80;
+export const MIN_PICKER_TRANSLUCENCY = 0;
+export const MAX_PICKER_TRANSLUCENCY = 100;
 
-export const DEFAULT_SELECTION_OPACITY = 75;
-export const MIN_SELECTION_OPACITY = 30;
-export const MAX_SELECTION_OPACITY = 100;
+export const DEFAULT_PICKER_BUTTON_OPACITY = 28;
+export const MIN_PICKER_BUTTON_OPACITY = 0;
+export const MAX_PICKER_BUTTON_OPACITY = 100;
 
-/**
- * Per-mode popup palette. panelBorder/panelShadow are applied by picker.js and prefs.js from this table (single source).
- * unselectedChar/unselectedIndex are only used by the Preferences preview and mirror the .moji-picker-char/.moji-picker-index
- * colours in stylesheet.css (keep in sync by hand).
- */
-export const APPEARANCE_PALETTE = Object.freeze({
-    dark: Object.freeze({
-        panelBorder: '1px solid rgba(255, 255, 255, 0.18)',
-        panelShadow: '0 8px 24px rgba(0, 0, 0, 0.42)',
-        unselectedChar: '#f6f5f4',
-        unselectedIndex: 'rgba(246, 245, 244, 0.65)',
-    }),
-    light: Object.freeze({
-        panelBorder: '1px solid rgba(0, 0, 0, 0.14)',
-        panelShadow: '0 8px 24px rgba(0, 0, 0, 0.18)',
-        unselectedChar: '#1c1c1e',
-        unselectedIndex: 'rgba(28, 28, 30, 0.65)',
-    }),
-    'high-contrast': Object.freeze({
-        panelBorder: '2px solid #ffffff',
-        panelShadow: '0 4px 12px rgba(0, 0, 0, 0.65)',
-        unselectedChar: '#ffffff',
-        unselectedIndex: '#f0f0f0',
-    }),
-});
+export const GLASS_DEFAULT_BRIGHTNESS = 0.42;
 
 const SELECTION_STYLE_CLASS_MAP = new Map([
+    ['glass', 'moji-selection-glass'],
     ['moji-gradient', 'moji-selection-gradient'],
     ['monochrome', 'moji-selection-monochrome'],
     ['system-accent', 'moji-selection-system-accent'],
@@ -51,7 +30,7 @@ export const SELECTION_STYLE_CLASSES = Object.freeze([...SELECTION_STYLE_CLASS_M
  * falling back to DEFAULT_SELECTION_STYLE for any invalid or missing value.
  *
  * @param {string | null | undefined} selectionStyle
- * @returns {'moji-gradient' | 'monochrome' | 'system-accent'}
+ * @returns {'glass' | 'moji-gradient' | 'monochrome' | 'system-accent'}
  */
 export function resolveSelectionStyle(selectionStyle) {
     if (typeof selectionStyle !== 'string' || !SELECTION_STYLE_CLASS_MAP.has(selectionStyle)) {
@@ -62,10 +41,10 @@ export function resolveSelectionStyle(selectionStyle) {
 
 /**
  * Resolves a selection-style setting value to its CSS class name,
- * falling back to the default gradient class for any invalid or missing value.
+ * falling back to the default glass class for any invalid or missing value.
  *
  * @param {string | null | undefined} selectionStyle
- * @returns {'moji-selection-gradient' | 'moji-selection-monochrome' | 'moji-selection-system-accent'}
+ * @returns {'moji-selection-glass' | 'moji-selection-gradient' | 'moji-selection-monochrome' | 'moji-selection-system-accent'}
  */
 export function resolveSelectionStyleClass(selectionStyle) {
     return SELECTION_STYLE_CLASS_MAP.get(resolveSelectionStyle(selectionStyle));
@@ -114,40 +93,81 @@ export function resolvePickerScale(scale) {
 }
 
 /**
- * Normalizes a picker-opacity setting value to an integer within [MIN_PICKER_OPACITY, MAX_PICKER_OPACITY],
- * falling back to DEFAULT_PICKER_OPACITY for any non-numeric or non-finite value.
+ * Normalizes a picker-translucency setting value to an integer within [MIN_PICKER_TRANSLUCENCY, MAX_PICKER_TRANSLUCENCY],
+ * falling back to DEFAULT_PICKER_TRANSLUCENCY for any non-numeric or non-finite value.
+ *
+ * @param {number | null | undefined} translucency
+ * @returns {number}
+ */
+export function resolvePickerTranslucency(translucency) {
+    return clampInt(translucency, MIN_PICKER_TRANSLUCENCY, MAX_PICKER_TRANSLUCENCY, DEFAULT_PICKER_TRANSLUCENCY);
+}
+
+/**
+ * Normalizes a picker-button-opacity setting value to an integer within [MIN_PICKER_BUTTON_OPACITY, MAX_PICKER_BUTTON_OPACITY],
+ * falling back to DEFAULT_PICKER_BUTTON_OPACITY for any non-numeric or non-finite value.
  *
  * @param {number | null | undefined} opacity
  * @returns {number}
  */
-export function resolvePickerOpacity(opacity) {
-    return clampInt(opacity, MIN_PICKER_OPACITY, MAX_PICKER_OPACITY, DEFAULT_PICKER_OPACITY);
+export function resolvePickerButtonOpacity(opacity) {
+    return clampInt(opacity, MIN_PICKER_BUTTON_OPACITY, MAX_PICKER_BUTTON_OPACITY, DEFAULT_PICKER_BUTTON_OPACITY);
 }
 
 /**
- * Normalizes a selection-opacity setting value to an integer within [MIN_SELECTION_OPACITY, MAX_SELECTION_OPACITY],
- * falling back to DEFAULT_SELECTION_OPACITY for any non-numeric or non-finite value.
+ * Maps picker-translucency (0..100, default 80) to Shell.BlurEffect brightness.
+ * At default 80, brightness is 0.42 (mirx Vidrio baseline).
  *
- * @param {number | null | undefined} opacity
+ * @param {number | null | undefined} [translucency]
  * @returns {number}
  */
-export function resolveSelectionOpacity(opacity) {
-    return clampInt(opacity, MIN_SELECTION_OPACITY, MAX_SELECTION_OPACITY, DEFAULT_SELECTION_OPACITY);
+export function glassBrightness(translucency = DEFAULT_PICKER_TRANSLUCENCY) {
+    return GLASS_DEFAULT_BRIGHTNESS * (resolvePickerTranslucency(translucency) / DEFAULT_PICKER_TRANSLUCENCY);
+}
+
+// Highlight alpha at button opacity 0 and at the default, per style. 100 is always solid.
+const HIGHLIGHT_ALPHAS = Object.freeze({
+    glass: [0, 0.28],
+    'moji-gradient': [0.15, 0.75],
+    monochrome: [0.15, 1],
+    'system-accent': [0.15, 0.75],
+});
+
+/**
+ * Alpha of the selected button's highlight: "Button highlight" drives all four styles.
+ * The default (28) keeps each style's designed strength.
+ *
+ * @param {string | null | undefined} selectionStyle
+ * @param {number | null | undefined} [opacity]
+ * @returns {number}
+ */
+export function highlightAlpha(selectionStyle, opacity = DEFAULT_PICKER_BUTTON_OPACITY) {
+    const [floor, base] = HIGHLIGHT_ALPHAS[resolveSelectionStyle(selectionStyle)];
+    const value = resolvePickerButtonOpacity(opacity);
+    const knee = DEFAULT_PICKER_BUTTON_OPACITY;
+    const alpha =
+        value <= knee ? floor + ((base - floor) * value) / knee : base + ((1 - base) * (value - knee)) / (100 - knee);
+    return Math.round(alpha * 1000) / 1000;
+}
+
+/** White text stops being readable on a white fill above this alpha. */
+export function needsDarkSelectedText(fillAlpha) {
+    return fillAlpha > 0.45;
 }
 
 /**
- * Computes scaled pixel dimensions and font sizes for the popup picker.
+ * Computes scaled pixel dimensions and font sizes for the glass popup picker.
  *
  * @param {number | null | undefined} scale
  * @returns {{
  *   scale: number,
- *   panelPaddingPx: number,
+ *   panelPaddingVPx: number,
+ *   panelPaddingHPx: number,
  *   panelSpacingPx: number,
  *   panelRadiusPx: number,
- *   itemMinWidthPx: number,
- *   itemPaddingVPx: number,
- *   itemPaddingHPx: number,
- *   itemRadiusPx: number,
+ *   buttonWidthPx: number,
+ *   buttonHeightPx: number,
+ *   buttonRadiusPx: number,
  *   itemSpacingPx: number,
  *   charFontSizePt: number,
  *   indexFontSizePt: number,
@@ -159,61 +179,15 @@ export function computePickerMetrics(scale) {
 
     return {
         scale: resolvedScale,
-        panelPaddingPx: Math.round(6 * factor),
-        panelSpacingPx: Math.round(4 * factor),
-        panelRadiusPx: Math.round(10 * factor),
-        itemMinWidthPx: Math.round(34 * factor),
-        itemPaddingVPx: Math.round(4 * factor),
-        itemPaddingHPx: Math.round(8 * factor),
-        itemRadiusPx: Math.round(8 * factor),
-        itemSpacingPx: Math.round(2 * factor),
-        charFontSizePt: Math.round(16 * factor * 10) / 10,
-        indexFontSizePt: Math.round(8 * factor * 10) / 10,
-    };
-}
-
-/**
- * Computes background and selection highlight colors for the popup picker.
- *
- * @param {{ appearance?: string, opacity?: number | null, selectionOpacity?: number | null }} [options]
- * @returns {{
- *   opacity: number,
- *   selectionOpacity: number,
- *   selectionAlpha: number,
- *   panelBackground: string,
- *   gradientStart: string,
- *   gradientEnd: string,
- *   monochromeBackground: string,
- * }}
- */
-export function computePickerColors({ appearance, opacity, selectionOpacity } = {}) {
-    if (appearance === 'high-contrast') {
-        return {
-            opacity: 100,
-            selectionOpacity: 100,
-            selectionAlpha: 1,
-            panelBackground: '#111111',
-            gradientStart: '#13d9e5',
-            gradientEnd: '#164fef',
-            monochromeBackground: '#ffffff',
-        };
-    }
-
-    const resolvedOpacity = resolvePickerOpacity(opacity);
-    const resolvedSelectionOpacity = resolveSelectionOpacity(selectionOpacity);
-    const bgAlpha = Math.round(resolvedOpacity) / 100;
-    const selectionAlpha = Math.round(resolvedSelectionOpacity) / 100;
-    const panelBackground = appearance === 'light' ? `rgba(248, 248, 252, ${bgAlpha})` : `rgba(24, 24, 28, ${bgAlpha})`;
-    const monochromeBackground =
-        appearance === 'light' ? `rgba(28, 28, 30, ${selectionAlpha})` : `rgba(246, 245, 244, ${selectionAlpha})`;
-
-    return {
-        opacity: resolvedOpacity,
-        selectionOpacity: resolvedSelectionOpacity,
-        selectionAlpha,
-        panelBackground,
-        gradientStart: `rgba(19, 217, 229, ${selectionAlpha})`,
-        gradientEnd: `rgba(22, 79, 239, ${selectionAlpha})`,
-        monochromeBackground,
+        panelPaddingVPx: Math.round(PICKER_SIZES.paddingV * factor),
+        panelPaddingHPx: Math.round(PICKER_SIZES.paddingH * factor),
+        panelSpacingPx: Math.round(PICKER_SIZES.spacing * factor),
+        panelRadiusPx: Math.round(CORNER_RADIUS * factor),
+        buttonWidthPx: Math.round(PICKER_SIZES.buttonWidth * factor),
+        buttonHeightPx: Math.round(PICKER_SIZES.buttonHeight * factor),
+        buttonRadiusPx: Math.round(PICKER_SIZES.buttonRadius * factor),
+        itemSpacingPx: Math.round(PICKER_SIZES.itemSpacing * factor),
+        charFontSizePt: Math.round(PICKER_SIZES.charFontPt * factor * 10) / 10,
+        indexFontSizePt: Math.round(PICKER_SIZES.indexFontPt * factor * 10) / 10,
     };
 }

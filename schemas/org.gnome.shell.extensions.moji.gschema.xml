@@ -3,13 +3,14 @@
   <schema id="org.gnome.shell.extensions.moji" path="/org/gnome/shell/extensions/moji/">
     <key name="selection-style" type="s">
       <choices>
+        <choice value="glass"/>
         <choice value="moji-gradient"/>
         <choice value="monochrome"/>
         <choice value="system-accent"/>
       </choices>
-      <default>'moji-gradient'</default>
+      <default>'glass'</default>
       <summary>Selection highlight style</summary>
-      <description>Visual style used to highlight the selected character in the popup: moji-gradient, monochrome, or system-accent.</description>
+      <description>Visual style used to highlight the selected character in the popup: glass, moji-gradient, monochrome, or system-accent.</description>
     </key>
     <key name="picker-scale" type="i">
       <range min="75" max="150"/>
@@ -17,17 +18,18 @@
       <summary>Popup picker scale</summary>
       <description>Percentage scale applied to the popup picker dimensions and font sizes (75 to 150).</description>
     </key>
-    <key name="picker-opacity" type="i">
-      <range min="30" max="100"/>
-      <default>75</default>
-      <summary>Background opacity</summary>
-      <description>Background opacity percentage for the popup picker panel (30 to 100). Ignored in high-contrast mode.</description>
+    <key name="picker-translucency" type="i">
+      <range min="0" max="100"/>
+      <default>80</default>
+      <summary>Glass translucency</summary>
+      <description>Glass backdrop blur brightness scaling for the popup picker (0 to 100). Ignored in high-contrast mode.</description>
     </key>
-    <key name="selection-opacity" type="i">
-      <range min="30" max="100"/>
-      <default>75</default>
-      <summary>Highlight opacity</summary>
-      <description>Opacity percentage for the selected character highlight (30 to 100). Ignored in high-contrast mode.</description>
+    <key name="picker-button-opacity" type="i">
+      <range min="0" max="100"/>
+      <default>28</default>
+      <summary>Button highlight</summary>
+      <!-- Strength of the selected button highlight, in all four selection styles. -->
+      <description>Fill opacity percentage for the selected button when selection-style is glass (0 to 100). Ignored in high-contrast mode.</description>
     </key>
     <key name="languages" type="as">
       <default>[]</default>
@@ -36,7 +38,7 @@
     </key>
     <key name="show-panel-indicator" type="b">
       <default>true</default>
-      <summary>Show panel indicator</summary>
+      <summary>Show icon in top bar</summary>
       <description>Show the Moji icon in the GNOME Shell top bar.</description>
     </key>
     <key name="hold-delay-ms" type="i">

@@ -1,0 +1,71 @@
+## REMOVED Requirements
+
+### Requirement: Glass appearance follows the system
+**Reason**: The picker is always dark glass, as in mirx's Vidrio look. The light style and the system-style switch are removed, and the translucency and highlight settings are replaced (see the ADDED requirements).
+
+**Migration**: None. Moji has no published release.
+
+## ADDED Requirements
+
+### Requirement: Dark glass surface
+The system SHALL draw the picker as a rounded (26 px radius, scaled by `picker-scale`) dark glass surface with a blurred backdrop of the content behind it, a `1px` border of `rgba(255, 255, 255, 0.30)`, and a separate soft shadow, regardless of the system light or dark style. The backdrop blur brightness SHALL be `0.42 × picker-translucency / 80`, where `picker-translucency` is 0–100 and defaults to 80.
+
+#### Scenario: Default look
+- **WHEN** the picker opens with default settings
+- **THEN** it is a dark rounded bar with a blurred backdrop, a white 30 % border and a shadow, and its characters are light
+
+#### Scenario: Light system style
+- **WHEN** the system uses the light style
+- **THEN** the picker is still dark glass with light characters
+
+#### Scenario: Translucency changes while running
+- **WHEN** the user changes `picker-translucency` and opens the picker again
+- **THEN** the next picker uses the new blur brightness without restarting the extension
+
+#### Scenario: Popup size
+- **WHEN** `picker-scale` is 75, 100 or 150
+- **THEN** each variant is a 44×58 px button with a 14 px radius at 100 %, scaled by the setting, and its character and number scale with it
+
+### Requirement: Variant buttons
+The system SHALL show each variant as a rounded vertical button containing its character and, below it, its one-based index number. The selected variant is the only one with a highlight.
+
+#### Scenario: Index numbers
+- **WHEN** the picker shows five variants
+- **THEN** the buttons are numbered 1 to 5 and the highlight moves with the selection
+
+### Requirement: Selection highlight styles
+The system SHALL highlight the selected variant according to `selection-style`, which is `glass` (default), `moji-gradient`, `monochrome` or `system-accent`. Unknown values SHALL fall back to `glass`.
+
+#### Scenario: Glass highlight (default)
+- **WHEN** `selection-style` is `glass`
+- **THEN** the selected button has a translucent white fill whose alpha is `picker-button-opacity / 100`, a `1px` border of `rgba(255, 255, 255, 0.35)` and white text
+
+#### Scenario: Moji gradient highlight
+- **WHEN** `selection-style` is `moji-gradient`
+- **THEN** the selected button has Moji's cyan-to-blue gradient, at alpha 0.75 when the button highlight is at its default, and white text
+
+#### Scenario: Monochrome highlight
+- **WHEN** `selection-style` is `monochrome`
+- **THEN** the selected button has a light fill with dark text
+
+#### Scenario: System accent highlight
+- **WHEN** `selection-style` is `system-accent`
+- **THEN** the selected button uses GNOME's system accent colour, at alpha 0.75 when the button highlight is at its default, with the accent foreground colour for text
+
+#### Scenario: Invalid stored value
+- **WHEN** `selection-style` holds a value that is not one of the four
+- **THEN** the picker uses `glass`
+
+### Requirement: Button highlight setting
+The system SHALL use `picker-button-opacity` (0–100, default 28) to set the strength of the selected highlight in all four styles. At 28 each style SHALL show its designed strength; lower values SHALL fade it and 100 SHALL make it solid.
+
+#### Scenario: Button highlight at default
+- **WHEN** `picker-button-opacity` is 28
+- **THEN** the selected button fill is `rgba(255, 255, 255, 0.28)`
+
+### Requirement: High contrast stays opaque
+The system SHALL keep the picker opaque with a solid border when high contrast is enabled, regardless of `picker-translucency` and `picker-button-opacity`, and SHALL keep the selected variant clearly readable.
+
+#### Scenario: High contrast
+- **WHEN** high contrast is enabled
+- **THEN** the picker has no blur, an opaque dark background, a 2 px white border, and the selected variant uses the high-contrast highlight for `selection-style`

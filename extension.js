@@ -44,8 +44,8 @@ export default class MojiExtension extends Extension {
                     getAppearanceSettings: () => ({
                         selectionStyle: this._settings?.get_string('selection-style'),
                         scale: this._settings?.get_int('picker-scale'),
-                        opacity: this._settings?.get_int('picker-opacity'),
-                        selectionOpacity: this._settings?.get_int('selection-opacity'),
+                        translucency: this._settings?.get_int('picker-translucency'),
+                        buttonOpacity: this._settings?.get_int('picker-button-opacity'),
                     }),
                 }),
                 timer: createGLibTimer(),

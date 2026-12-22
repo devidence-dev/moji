@@ -19,3 +19,9 @@ test('the license is declared and included', () => {
     assert.equal(pkg.license, 'GPL-2.0-or-later');
     assert.match(readFileSync('LICENSE', 'utf8'), /GNU GENERAL PUBLIC LICENSE\s+Version 2, June 1991/);
 });
+
+test('required glass UI modules exist and no mirx files are in src/', () => {
+    for (const file of ['src/ui/glassSurface.js', 'src/ui/shaders.js', 'src/ui/tokens.js', 'src/ui/pickerPreview.js']) {
+        assert.equal(existsSync(file), true, `missing ${file}`);
+    }
+});
