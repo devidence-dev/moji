@@ -14,172 +14,139 @@ export const SUPPORTED_LANGUAGES = Object.freeze([
 
 const SUPPORTED_LANGUAGE_CODES = new Set(SUPPORTED_LANGUAGES.map(({ code }) => code));
 
+function toUpperVariant(char) {
+    return char === 'ß' ? 'ẞ' : char.toUpperCase();
+}
+
+function buildVariantMap(entries) {
+    const result = new Map();
+    for (const [base, variants] of entries) {
+        result.set(base, Object.freeze(variants));
+        const upperBase = toUpperVariant(base);
+        if (upperBase !== base) {
+            result.set(upperBase, Object.freeze(variants.map(toUpperVariant)));
+        }
+    }
+    return result;
+}
+
 /**
  * macOS press-and-hold character variant entries (US layout base keys).
  *
  * Each list is ordered most-common first following macOS PressAndHold conventions
  * and capped at 9 entries because picker selection digits support 1-9 only.
  * Digits 1-9, space, Enter, and arrow keys are intentionally excluded as base keys.
+ * Uppercase rows are derived programmatically from lowercase rows (mapping ß -> ẞ).
  */
-const BASE_VARIANTS = new Map([
+const BASE_VARIANTS = buildVariantMap([
     // Vowels
-    ['a', Object.freeze(['à', 'á', 'â', 'ä', 'æ', 'ã', 'å', 'ā'])],
-    ['A', Object.freeze(['À', 'Á', 'Â', 'Ä', 'Æ', 'Ã', 'Å', 'Ā'])],
-    ['e', Object.freeze(['è', 'é', 'ê', 'ë', 'ē', 'ė', 'ę'])],
-    ['E', Object.freeze(['È', 'É', 'Ê', 'Ë', 'Ē', 'Ė', 'Ę'])],
-    ['i', Object.freeze(['î', 'ï', 'í', 'ī', 'į', 'ì'])],
-    ['I', Object.freeze(['Î', 'Ï', 'Í', 'Ī', 'Į', 'Ì'])],
-    ['o', Object.freeze(['ô', 'ö', 'ò', 'ó', 'œ', 'ø', 'ō', 'õ'])],
-    ['O', Object.freeze(['Ô', 'Ö', 'Ò', 'Ó', 'Œ', 'Ø', 'Ō', 'Õ'])],
-    ['u', Object.freeze(['û', 'ü', 'ù', 'ú', 'ū'])],
-    ['U', Object.freeze(['Û', 'Ü', 'Ù', 'Ú', 'Ū'])],
-    ['y', Object.freeze(['ÿ', 'ý'])],
-    ['Y', Object.freeze(['Ÿ', 'Ý'])],
+    ['a', ['à', 'á', 'â', 'ä', 'æ', 'ã', 'å', 'ā']],
+    ['e', ['è', 'é', 'ê', 'ë', 'ē', 'ė', 'ę']],
+    ['i', ['î', 'ï', 'í', 'ī', 'į', 'ì']],
+    ['o', ['ô', 'ö', 'ò', 'ó', 'œ', 'ø', 'ō', 'õ']],
+    ['u', ['û', 'ü', 'ù', 'ú', 'ū']],
+    ['y', ['ÿ', 'ý']],
 
     // Consonants
-    ['c', Object.freeze(['ç', 'ć', 'č'])],
-    ['C', Object.freeze(['Ç', 'Ć', 'Č'])],
-    ['d', Object.freeze(['ď', 'đ', 'ð'])],
-    ['D', Object.freeze(['Ď', 'Đ', 'Ð'])],
-    ['g', Object.freeze(['ğ', 'ġ', 'ģ'])],
-    ['G', Object.freeze(['Ğ', 'Ġ', 'Ģ'])],
-    ['k', Object.freeze(['ķ'])],
-    ['K', Object.freeze(['Ķ'])],
-    ['l', Object.freeze(['ł', 'ľ', 'ĺ'])],
-    ['L', Object.freeze(['Ł', 'Ľ', 'Ĺ'])],
-    ['n', Object.freeze(['ñ', 'ń'])],
-    ['N', Object.freeze(['Ñ', 'Ń'])],
-    ['r', Object.freeze(['ř', 'ŕ'])],
-    ['R', Object.freeze(['Ř', 'Ŕ'])],
-    ['s', Object.freeze(['ß', 'ś', 'š'])],
-    ['S', Object.freeze(['ẞ', 'Ś', 'Š'])],
-    ['t', Object.freeze(['ť', 'ț', 'þ'])],
-    ['T', Object.freeze(['Ť', 'Ț', 'Þ'])],
-    ['w', Object.freeze(['ŵ', 'ẃ', 'ẁ', 'ẅ'])],
-    ['W', Object.freeze(['Ŵ', 'Ẃ', 'Ẁ', 'Ẅ'])],
-    ['z', Object.freeze(['ž', 'ź', 'ż'])],
-    ['Z', Object.freeze(['Ž', 'Ź', 'Ż'])],
+    ['c', ['ç', 'ć', 'č']],
+    ['d', ['ď', 'đ', 'ð']],
+    ['g', ['ğ', 'ġ', 'ģ']],
+    ['k', ['ķ']],
+    ['l', ['ł', 'ľ', 'ĺ']],
+    ['n', ['ñ', 'ń']],
+    ['r', ['ř', 'ŕ']],
+    ['s', ['ß', 'ś', 'š']],
+    ['t', ['ť', 'ț', 'þ']],
+    ['w', ['ŵ', 'ẃ', 'ẁ', 'ẅ']],
+    ['z', ['ž', 'ź', 'ż']],
 
     // Symbols and punctuation
-    ['-', Object.freeze(['–', '—', '•', '·'])],
-    ["'", Object.freeze(['’', '‘', '‚', '′'])],
-    ['"', Object.freeze(['”', '“', '„', '«', '»', '″'])],
-    ['.', Object.freeze(['…'])],
-    ['?', Object.freeze(['¿'])],
-    ['!', Object.freeze(['¡'])],
-    ['$', Object.freeze(['€', '£', '¥', '¢', '₹', '₩', '₽', '₺'])],
-    ['%', Object.freeze(['‰', '‱'])],
-    ['0', Object.freeze(['°', '⁰', '₀', '∅'])],
+    ['-', ['–', '—', '•', '·']],
+    ["'", ['’', '‘', '‚', '′']],
+    ['"', ['”', '“', '„', '«', '»', '″']],
+    ['.', ['…']],
+    ['?', ['¿']],
+    ['!', ['¡']],
+    ['$', ['€', '£', '¥', '¢', '₹', '₩', '₽', '₺']],
+    ['%', ['‰', '‱']],
+    ['0', ['°', '⁰', '₀', '∅']],
 ]);
 
 /**
  * Per-language priority variants, containing only characters used by each language.
+ * Uppercase rows are derived programmatically from lowercase rows (mapping ß -> ẞ).
  */
 const LANGUAGE_VARIANTS = new Map([
     // Spanish: acute accents, diaeresis on u, ñ, and inverted punctuation
     [
         'es',
-        new Map([
-            ['a', Object.freeze(['á'])],
-            ['A', Object.freeze(['Á'])],
-            ['e', Object.freeze(['é'])],
-            ['E', Object.freeze(['É'])],
-            ['i', Object.freeze(['í'])],
-            ['I', Object.freeze(['Í'])],
-            ['o', Object.freeze(['ó'])],
-            ['O', Object.freeze(['Ó'])],
-            ['u', Object.freeze(['ú', 'ü'])],
-            ['U', Object.freeze(['Ú', 'Ü'])],
-            ['n', Object.freeze(['ñ'])],
-            ['N', Object.freeze(['Ñ'])],
-            ['?', Object.freeze(['¿'])],
-            ['!', Object.freeze(['¡'])],
+        buildVariantMap([
+            ['a', ['á']],
+            ['e', ['é']],
+            ['i', ['í']],
+            ['o', ['ó']],
+            ['u', ['ú', 'ü']],
+            ['n', ['ñ']],
+            ['?', ['¿']],
+            ['!', ['¡']],
         ]),
     ],
     // French: acute/grave/circumflex/diaeresis vowels, ligatures æ/œ, and ç
     [
         'fr',
-        new Map([
-            ['a', Object.freeze(['à', 'â', 'æ'])],
-            ['A', Object.freeze(['À', 'Â', 'Æ'])],
-            ['e', Object.freeze(['é', 'è', 'ê', 'ë'])],
-            ['E', Object.freeze(['É', 'È', 'Ê', 'Ë'])],
-            ['i', Object.freeze(['î', 'ï'])],
-            ['I', Object.freeze(['Î', 'Ï'])],
-            ['o', Object.freeze(['ô', 'œ'])],
-            ['O', Object.freeze(['Ô', 'Œ'])],
-            ['u', Object.freeze(['ù', 'û', 'ü'])],
-            ['U', Object.freeze(['Ù', 'Û', 'Ü'])],
-            ['c', Object.freeze(['ç'])],
-            ['C', Object.freeze(['Ç'])],
-            ['y', Object.freeze(['ÿ'])],
-            ['Y', Object.freeze(['Ÿ'])],
+        buildVariantMap([
+            ['a', ['à', 'â', 'æ']],
+            ['e', ['é', 'è', 'ê', 'ë']],
+            ['i', ['î', 'ï']],
+            ['o', ['ô', 'œ']],
+            ['u', ['ù', 'û', 'ü']],
+            ['c', ['ç']],
+            ['y', ['ÿ']],
         ]),
     ],
     // German: umlauts and eszett (lowercase and capital)
     [
         'de',
-        new Map([
-            ['a', Object.freeze(['ä'])],
-            ['A', Object.freeze(['Ä'])],
-            ['o', Object.freeze(['ö'])],
-            ['O', Object.freeze(['Ö'])],
-            ['u', Object.freeze(['ü'])],
-            ['U', Object.freeze(['Ü'])],
-            ['s', Object.freeze(['ß'])],
-            ['S', Object.freeze(['ẞ'])],
+        buildVariantMap([
+            ['a', ['ä']],
+            ['o', ['ö']],
+            ['u', ['ü']],
+            ['s', ['ß']],
         ]),
     ],
     // Portuguese: acute, tilde, grave, circumflex, diaeresis on u, and ç
     [
         'pt',
-        new Map([
-            ['a', Object.freeze(['á', 'ã', 'à', 'â'])],
-            ['A', Object.freeze(['Á', 'Ã', 'À', 'Â'])],
-            ['e', Object.freeze(['é', 'ê'])],
-            ['E', Object.freeze(['É', 'Ê'])],
-            ['i', Object.freeze(['í'])],
-            ['I', Object.freeze(['Í'])],
-            ['o', Object.freeze(['ó', 'õ', 'ô'])],
-            ['O', Object.freeze(['Ó', 'Õ', 'Ô'])],
-            ['u', Object.freeze(['ú', 'ü'])],
-            ['U', Object.freeze(['Ú', 'Ü'])],
-            ['c', Object.freeze(['ç'])],
-            ['C', Object.freeze(['Ç'])],
+        buildVariantMap([
+            ['a', ['á', 'ã', 'à', 'â']],
+            ['e', ['é', 'ê']],
+            ['i', ['í']],
+            ['o', ['ó', 'õ', 'ô']],
+            ['u', ['ú', 'ü']],
+            ['c', ['ç']],
         ]),
     ],
     // Italian: grave and acute vowel accents
     [
         'it',
-        new Map([
-            ['a', Object.freeze(['à'])],
-            ['A', Object.freeze(['À'])],
-            ['e', Object.freeze(['è', 'é'])],
-            ['E', Object.freeze(['È', 'É'])],
-            ['i', Object.freeze(['ì', 'í'])],
-            ['I', Object.freeze(['Ì', 'Í'])],
-            ['o', Object.freeze(['ò', 'ó'])],
-            ['O', Object.freeze(['Ò', 'Ó'])],
-            ['u', Object.freeze(['ù', 'ú'])],
-            ['U', Object.freeze(['Ù', 'Ú'])],
+        buildVariantMap([
+            ['a', ['à']],
+            ['e', ['è', 'é']],
+            ['i', ['ì', 'í']],
+            ['o', ['ò', 'ó']],
+            ['u', ['ù', 'ú']],
         ]),
     ],
     // Catalan: acute/grave/diaeresis vowels and ç (omits punt volat digraph l·l)
     [
         'ca',
-        new Map([
-            ['a', Object.freeze(['à'])],
-            ['A', Object.freeze(['À'])],
-            ['e', Object.freeze(['é', 'è'])],
-            ['E', Object.freeze(['É', 'È'])],
-            ['i', Object.freeze(['í', 'ï'])],
-            ['I', Object.freeze(['Í', 'Ï'])],
-            ['o', Object.freeze(['ó', 'ò'])],
-            ['O', Object.freeze(['Ó', 'Ò'])],
-            ['u', Object.freeze(['ú', 'ü'])],
-            ['U', Object.freeze(['Ú', 'Ü'])],
-            ['c', Object.freeze(['ç'])],
-            ['C', Object.freeze(['Ç'])],
+        buildVariantMap([
+            ['a', ['à']],
+            ['e', ['é', 'è']],
+            ['i', ['í', 'ï']],
+            ['o', ['ó', 'ò']],
+            ['u', ['ú', 'ü']],
+            ['c', ['ç']],
         ]),
     ],
 ]);

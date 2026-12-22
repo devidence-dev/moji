@@ -10,22 +10,14 @@ function run(command, args, options = {}) {
 }
 const stage = mkdtempSync(join(tmpdir(), 'moji-package-'));
 try {
-    for (const name of [
-        'extension.js',
-        'prefs.js',
-        'metadata.json',
-        'stylesheet.css',
-        'LICENSE',
-        'src',
-        'icons',
-        'schemas',
-    ]) {
+    for (const name of ['extension.js', 'prefs.js', 'metadata.json', 'stylesheet.css', 'LICENSE', 'src', 'schemas']) {
         if (!existsSync(name)) throw new Error(`Required package file missing: ${name}`);
-        cpSync(name, join(stage, name), {
-            recursive: true,
-            filter: (source) => !source.endsWith('.gitkeep'),
-        });
+        cpSync(name, join(stage, name), { recursive: true });
     }
+    const icon = 'icons/moji-symbolic.svg';
+    if (!existsSync(icon)) throw new Error(`Required package file missing: ${icon}`);
+    mkdirSync(join(stage, 'icons'), { recursive: true });
+    cpSync(icon, join(stage, icon));
     // Validate only: extensions.gnome.org wants uncompiled schemas in the zip.
     run('glib-compile-schemas', ['--strict', '--dry-run', join(stage, 'schemas')]);
     const { uuid, 'version-name': version } = JSON.parse(readFileSync('metadata.json', 'utf8'));

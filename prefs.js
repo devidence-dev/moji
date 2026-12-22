@@ -53,13 +53,8 @@ const SHAPE_OPTIONS = [
 const SCALE_STEP = 5;
 
 function readAccentRgb(styleManager) {
-    try {
-        const rgba = styleManager.get_accent_color_rgba?.();
-        if (rgba) return [rgba.red, rgba.green, rgba.blue];
-    } catch {
-        // Older libadwaita without accent colour API falls back in pickerPreview.js.
-    }
-    return null;
+    const rgba = styleManager.get_accent_color_rgba();
+    return [rgba.red, rgba.green, rgba.blue];
 }
 
 function createChoiceRow(settings, { key, title, subtitle, options, resolve }) {

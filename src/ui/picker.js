@@ -265,12 +265,6 @@ export class AccentPicker {
     destroy() {
         if (this._destroyed) return;
         this._destroyed = true;
-        this._items = [];
-        this._selectedIndex = -1;
-        this._currentMetrics = null;
-        this._currentSelectionStyle = null;
-        this._currentHighlightAlpha = null;
-        this._currentHighContrast = false;
 
         if (!this._surface) return;
         this._surface.remove_all_transitions();
@@ -279,10 +273,6 @@ export class AccentPicker {
         this._surface.get_allocation_box();
         Main.layoutManager.removeChrome(this._surface);
         this._surface.destroy();
-        this._surface = null;
-        this._panel = null;
-        this._pill = null;
-        this._row = null;
     }
 
     _finishHide() {

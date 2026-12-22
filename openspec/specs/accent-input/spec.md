@@ -82,11 +82,15 @@ The system SHALL NOT intercept keys in password fields, fields marked hidden or 
 - **THEN** the key behaves as without the extension
 
 ### Requirement: Focus loss discards the session
-The system SHALL discard both pending and open sessions without inserting text when focus is lost, the input source changes, or the context becomes ineligible, while an application reset SHALL close an open picker without discarding a pending held key.
+The system SHALL discard both pending and open sessions without inserting text when focus is lost. Input-source changes, transitions to ineligible contexts, and extension disable SHALL commit a pending held key's plain character rather than dropping it, while closing an open picker without inserting text. An application reset SHALL close an open picker without inserting text and keep a pending held key intact.
 
 #### Scenario: Window switch
 - **WHEN** focus moves to another window while the picker is open
 - **THEN** the picker closes and no character is inserted anywhere
+
+#### Scenario: Input-source change or ineligible context while pending
+- **WHEN** the input source changes, the context becomes ineligible, or the extension is disabled while a held key is pending
+- **THEN** the pending key's plain character is committed, whereas an open picker closes without inserting text
 
 #### Scenario: Application reset
 - **WHEN** the application resets the input method while a held key is pending

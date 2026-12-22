@@ -40,7 +40,6 @@ export const MONO_FILL = Object.freeze([246, 245, 244]);
 export const DARK_TEXT = Object.freeze([14, 14, 16]);
 export const DARK_FILL = Object.freeze([28, 28, 30]);
 export const HC_DARK = Object.freeze([17, 17, 17]);
-export const FALLBACK_ACCENT = Object.freeze([53, 132, 228]);
 export const HC_PREVIEW_BG = Object.freeze([0, 0, 0]);
 
 export const INDEX_SELECTED_ALPHA = 0.92;

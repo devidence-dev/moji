@@ -16,7 +16,6 @@ import {
     CHAR_ALPHA,
     DARK_FILL,
     DARK_TEXT,
-    FALLBACK_ACCENT,
     GLASS_GAIN,
     GLASS_LIFT,
     GLASS_RIM,
@@ -144,7 +143,7 @@ function drawGradientSelectedButton(cr, box, state, alpha) {
 }
 
 function drawAccentSelectedButton(cr, box, state, alpha) {
-    const [ar, ag, ab] = state.accentRgb ?? rgba(FALLBACK_ACCENT);
+    const [ar, ag, ab] = state.accentRgb;
     fillRounded(cr, box, [ar, ag, ab, state.highContrast ? 1 : alpha]);
     if (state.lightGlass) return lightSelectedColors('system-accent', alpha);
     return { charColor: WHITE, indexColor: rgba(WHITE_RGB, INDEX_SELECTED_ALPHA) };

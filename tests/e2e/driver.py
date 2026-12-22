@@ -135,6 +135,52 @@ try:
         print('picker visible after reopen:', popup['visible'], flush=True)
     def t_roll():
         k('u', True); time.sleep(0.05); k('n', True); time.sleep(0.05); k('u', False); k('n', False)
+    def t_roll_ub():
+        k('u', True); time.sleep(0.05); k('b', True); time.sleep(0.05); k('u', False); k('b', False)
+    def t_roll_bu():
+        k('b', True); time.sleep(0.05); k('u', True); time.sleep(0.05); k('b', False); k('u', False)
+    def ibus_frozen(fn):
+        # Stops the test shell's own ibus-daemon while fn types, so every answer comes late and at once.
+        def run():
+            pid = int(subprocess.run(['pgrep', '-P', str(shell.pid), '-x', 'ibus-daemon'], capture_output=True, text=True).stdout.split()[0])
+            os.kill(pid, signal.SIGSTOP)
+            try: fn(); time.sleep(0.2)
+            finally: os.kill(pid, signal.SIGCONT)
+        return run
+    def t_ibus_late_bu():
+        # Every IBus answer comes 200 ms late.
+        shell_eval("""(() => { const c = Main.inputMethod._context, GLib = imports.gi.GLib, send = c.process_key_event_async;
+            c.process_key_event_async = function (...args) {
+                const done = args.pop();
+                send.call(this, ...args, (ctx, res) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => { done(ctx, res); return GLib.SOURCE_REMOVE; }));
+            }; })()""")
+        tap('b'); tap('u'); time.sleep(0.4)
+        shell_eval('delete Main.inputMethod._context.process_key_event_async')
+    def t_ibus_lost_answer():
+        shell_eval("Main.extensionManager.lookup('moji@devidence.dev').stateObj._controller._inputHook._commitQueue.noteKeySent({ get_key_symbol: () => 98 })")
+        tap('u'); tap('n'); tap('b')
+    def shell_stutter(ms, names):
+        # Blocks the shell's main loop while keys are tapped, so it handles them all at once.
+        def run():
+            shell_eval("imports.gi.GLib.timeout_add(0, 50, () => { const t = Date.now(); while (Date.now() - t < %d); return false; })" % ms)
+            time.sleep(0.08)
+            for n in names:
+                for down in (True, False):
+                    bus.call('org.gnome.Mutter.RemoteDesktop', sess, 'org.gnome.Mutter.RemoteDesktop.Session', 'NotifyKeyboardKeycode',
+                             GLib.Variant('(ub)', (KEY[n], down)), None, Gio.DBusCallFlags.NONE, 5000, None, None)
+                    bus.flush_sync(None); time.sleep(0.02)
+            time.sleep(ms / 1000)
+        return run
+    def t_no_ibus_roll_ub():
+        shell_eval('Main.inputMethod._ibus?.exit(false)')
+        no_ibus = False
+        for _ in range(20):
+            if shell_eval('Main.inputMethod._context === null') == 'true':
+                no_ibus = True
+                break
+            time.sleep(0.1)
+        popup['no_ibus'] = 'true' if no_ibus else 'false'
+        t_roll_ub()
     if EXT == 'on' and LANGS:
         run_app('normal', [
             ('hold a, release, 1 (es)', t_hold_a_digit, 'á'),
@@ -146,6 +192,8 @@ try:
             ('tap a', lambda: tap('a'), 'a'),
             ('tap u n', lambda: (tap('u'), tap('n')), 'un'),
             ('rollover u,n', t_roll, 'un'),
+            ('rollover u,b', t_roll_ub, 'ub'),
+            ('rollover b,u', t_roll_bu, 'bu'),
             ('tap b', lambda: tap('b'), 'b'),
             ('shift+a', t_caps, 'A'),
             ('ctrl+a no insert', t_ctrl_a, ''),
@@ -157,12 +205,17 @@ try:
             ('hold u, pill x follows right, esc', t_pill_tracks_items, lambda g: g == 'u' and popup.get('pill_ok') is True),
             ('hold u, quick moves: pill stays inside the bar, esc', t_pill_stays_inside, lambda g: g == 'u' and popup.get('inside_ok') is True),
             ('dead acute, a (us+intl)', lambda: (tap('apos'), tap('a')), 'á'),
+            ('IBus 200 ms late: b, u', t_ibus_late_bu, 'bu'),
+            ('IBus answer lost: u, n, b', t_ibus_lost_answer, lambda g: sorted(g) == ['b', 'n', 'u']),
+            ('shell stutter: u, n, a, e', shell_stutter(400, ['u', 'n', 'a', 'e']), 'unae'),
+            ('IBus frozen: dead acute, a', ibus_frozen(lambda: (tap('apos'), tap('a'))), 'á'),
             ('esc, reopen mid-fade, right, enter: picker hidden', t_reopen_mid_fade, lambda g: g == 'uü' and popup.get('visible') == 'false'),
         ])
         run_app('terminal', [('terminal: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])
         run_app('password', [('password: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])
         run_app('light', [('white page: picker is light glass', t_glass_tone, lambda g: g == 'u' and popup.get('light_glass') == 'true' and popup.get('smooth') == 'true')])
         run_app('dark', [('dark page: picker is dark glass', t_glass_tone, lambda g: g == 'u' and popup.get('light_glass') == 'false' and popup.get('smooth') == 'true')])
+        run_app('normal', [('no IBus: rollover u,b', t_no_ibus_roll_ub, lambda g: g == 'ub' and popup.get('no_ibus') == 'true')])
     else:
         run_app('normal', [('control: hold a repeats', lambda: hold_release('a', 1.2), lambda g: len(g) > 3 and set(g) == {'a'})])
     if EXT == 'on':

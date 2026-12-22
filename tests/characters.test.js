@@ -88,6 +88,8 @@ test('invariants hold across all base keys and language combinations', () => {
                 upperVariants.length,
                 `pair length for ${lower}/${upper} (${languages})`,
             );
+            const expectedUpper = lowerVariants.map((char) => (char === 'ß' ? 'ẞ' : char.toUpperCase()));
+            assert.deepEqual(upperVariants, expectedUpper, `uppercase matches for ${lower}/${upper} (${languages})`);
         }
     }
 });

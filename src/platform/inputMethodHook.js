@@ -1,8 +1,10 @@
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { InputMethod } from 'resource:///org/gnome/shell/misc/inputMethod.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { getInputSourceManager } from 'resource:///org/gnome/shell/ui/status/keyboard.js';
+import { CommitQueue } from '../core/commitQueue.js';
 import { isEligibleContext } from '../core/eligibility.js';
 import {
     buildEligibilityContext,
@@ -114,14 +116,45 @@ function translateKeyEvent(event) {
     });
 }
 
+// Below the idle (default priority + 1) where Mutter ends each batch of text for the client.
+const COMMIT_PRIORITY = GLib.PRIORITY_DEFAULT + 2;
+
+// Dead keys (XKB keysyms 0xfe50 to 0xfe93) and Compose: IBus shows their preedit only once it answers.
+function startsComposition(event) {
+    const keySymbol = event.get_key_symbol();
+    return (keySymbol >= 0xfe50 && keySymbol <= 0xfe93) || keySymbol === Clutter.KEY_Multi_key;
+}
+
 function createFilterKeyOverride(hook) {
     return (originalMethod) =>
         function (event) {
-            if (this === Main.inputMethod && hook._onFilterKeyEvent(event)) {
+            if (this !== Main.inputMethod) return originalMethod.call(this, event);
+            if (hook._onFilterKeyEvent(event)) {
                 // Returning true without notify_key_event drops the key event.
                 return true;
             }
-            return originalMethod.call(this, event);
+            hook._sendReadyText();
+            const handled = originalMethod.call(this, event);
+            if (handled) {
+                hook._onIbusKeySent(event);
+                return true;
+            }
+            if (!this._context) hook._onIbusDisconnected();
+            // Re-enter notify_key_event so the unhandled key joins the same queue behind Moji commits.
+            this.notify_key_event(event, false);
+            return true;
+        };
+}
+
+function createNotifyKeyOverride(hook) {
+    return (originalMethod) =>
+        function (event, handled) {
+            if (this === Main.inputMethod) hook._sendReadyText();
+            try {
+                return originalMethod.call(this, event, handled);
+            } finally {
+                if (this === Main.inputMethod) hook._onNotifyKeyEvent(event);
+            }
         };
 }
 
@@ -163,11 +196,16 @@ export class InputMethodHook {
     _inputMethod = null;
     _purposeNotifyId = 0;
     _hintsNotifyId = 0;
+    _ibus = null;
+    _ibusDisconnectedId = 0;
     _inputSourceManager = null;
     _sourceChangedId = 0;
     _cursorRect = null;
     _contextWasEligible = false;
     _enabled = false;
+    _commitQueue = new CommitQueue();
+    _readyText = '';
+    _readyTextId = 0;
 
     /**
      * @param {{
@@ -207,7 +245,7 @@ export class InputMethodHook {
     commit(text) {
         if (!this._enabled || typeof text !== 'string' || text.length === 0) return;
         // Main.inputMethod.commit(text) inserts Unicode directly in plain xkb mode.
-        Main.inputMethod.commit(text);
+        this._commitTexts(this._commitQueue.enqueue(text));
     }
 
     /**
@@ -222,6 +260,10 @@ export class InputMethodHook {
     destroy() {
         if (!this._enabled) return;
         this._enabled = false;
+        if (this._inputMethod?.currentFocus) {
+            this._flushQueuedCommits();
+            this._sendReadyText();
+        }
         this._cleanup();
     }
 
@@ -231,6 +273,12 @@ export class InputMethodHook {
         }
         this._sourceChangedId = 0;
         this._inputSourceManager = null;
+
+        if (this._ibus && this._ibusDisconnectedId) {
+            this._ibus.disconnect(this._ibusDisconnectedId);
+        }
+        this._ibusDisconnectedId = 0;
+        this._ibus = null;
 
         if (this._inputMethod) {
             if (this._purposeNotifyId) this._inputMethod.disconnect(this._purposeNotifyId);
@@ -245,6 +293,7 @@ export class InputMethodHook {
             this._injectionManager = null;
         }
 
+        this._dropCommits();
         this._cursorRect = null;
         this._contextWasEligible = false;
     }
@@ -255,6 +304,7 @@ export class InputMethodHook {
             'vfunc_filter_key_event',
             createFilterKeyOverride(this),
         );
+        this._injectionManager.overrideMethod(InputMethod.prototype, 'notify_key_event', createNotifyKeyOverride(this));
         this._injectionManager.overrideMethod(InputMethod.prototype, 'vfunc_focus_out', createFocusOutOverride(this));
         this._injectionManager.overrideMethod(InputMethod.prototype, 'vfunc_reset', createResetOverride(this));
         this._injectionManager.overrideMethod(
@@ -272,6 +322,12 @@ export class InputMethodHook {
         this._hintsNotifyId = this._inputMethod.connect('notify::content-hints', () => {
             this._resetIfIneligible();
         });
+        this._ibus = this._inputMethod._ibus ?? null;
+        if (this._ibus) {
+            this._ibusDisconnectedId = this._ibus.connect('disconnected', () => {
+                this._onIbusDisconnected();
+            });
+        }
     }
 
     _connectInputSourceManager() {
@@ -282,9 +338,59 @@ export class InputMethodHook {
     }
 
     _onFocusOut() {
+        this._dropCommits();
         this._cursorRect = null;
         this._contextWasEligible = false;
         this._handlers.onFocusOut?.();
+    }
+
+    _onIbusKeySent(event) {
+        this._commitQueue.noteKeySent(event);
+    }
+
+    _onNotifyKeyEvent(event) {
+        this._commitTexts(this._commitQueue.noteKeyFinished(event));
+    }
+
+    _flushQueuedCommits() {
+        this._commitTexts(this._commitQueue.flushAll());
+    }
+
+    // Of several commits in one batch a Wayland client keeps only the last, so when the Shell stutters and
+    // handles many keys at once, their texts are joined and sent together, or before the next key passed on.
+    _commitTexts(texts) {
+        this._readyText += texts.join('');
+        if (!this._readyText || this._readyTextId) return;
+        this._readyTextId = GLib.idle_add(COMMIT_PRIORITY, () => {
+            this._readyTextId = 0;
+            this._sendReadyText();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _sendReadyText() {
+        const text = this._readyText;
+        this._dropReadyText();
+        if (text) Main.inputMethod.commit(text);
+    }
+
+    _dropReadyText() {
+        if (this._readyTextId) GLib.source_remove(this._readyTextId);
+        this._readyTextId = 0;
+        this._readyText = '';
+    }
+
+    _dropCommits() {
+        this._commitQueue.clear();
+        this._dropReadyText();
+    }
+
+    _onIbusDisconnected() {
+        if (this._enabled && Main.inputMethod?.currentFocus) {
+            this._flushQueuedCommits();
+        } else {
+            this._dropCommits();
+        }
     }
 
     _onReset() {
@@ -330,8 +436,8 @@ export class InputMethodHook {
             {
                 hasFocus: Boolean(Main.inputMethod.currentFocus),
                 sessionLocked: Main.sessionMode.isLocked,
-                // Dead keys and Compose: while an IBus preedit is showing, the composing keys belong to IBus.
-                composing: Boolean(Main.inputMethod._preeditVisible && Main.inputMethod._preeditStr),
+                // Dead keys and Compose: while an IBus preedit is showing or on its way, the composing keys belong to IBus.
+                composing: Main.inputMethod.hasPreedit() || this._commitQueue.hasKeyInFlight(startsComposition),
                 inputSourceType: currentSource ? currentSource.type : null,
                 rawPurpose: Main.inputMethod.content_purpose,
                 rawHints: Main.inputMethod.content_hints,
