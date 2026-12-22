@@ -29,26 +29,17 @@ const CONSUME_ONLY = Object.freeze({ consume: true, actions: Object.freeze([]) }
 const NO_ACTIONS = Object.freeze({ actions: Object.freeze([]) });
 
 /**
- * Parses a picker digit (1-9 from translated physical/keypad input, or fallback ASCII '1'-'9')
- * into a 0-based variant index within bounds.
+ * Parses a picker digit into a 0-based variant index within bounds.
+ * `pickerDigit` is the 1-9 digit from keyEvent (null when the key is not a digit).
  *
- * @param {{ pickerDigit?: number | null, character?: string | null }} event
+ * @param {{ pickerDigit: number | null }} event
  * @param {number} variantCount
  * @returns {number | null}
  */
 function parseVariantDigit(event, variantCount) {
-    if (event.pickerDigit !== undefined) {
-        if (typeof event.pickerDigit !== 'number' || !Number.isInteger(event.pickerDigit)) return null;
-        if (event.pickerDigit < 1 || event.pickerDigit > 9) return null;
-        const index = event.pickerDigit - 1;
-        return index < variantCount ? index : null;
-    }
-
-    const { character } = event;
-    if (typeof character !== 'string' || character.length !== 1) return null;
-    const code = character.codePointAt(0);
-    if (code < 49 || code > 57) return null;
-    const index = code - 49;
+    if (typeof event.pickerDigit !== 'number' || !Number.isInteger(event.pickerDigit)) return null;
+    if (event.pickerDigit < 1 || event.pickerDigit > 9) return null;
+    const index = event.pickerDigit - 1;
     return index < variantCount ? index : null;
 }
 

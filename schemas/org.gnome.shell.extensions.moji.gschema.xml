@@ -20,7 +20,7 @@
     </key>
     <key name="picker-translucency" type="i">
       <range min="0" max="100"/>
-      <default>100</default>
+      <default>80</default>
       <summary>Glass translucency</summary>
       <description>Glass backdrop blur brightness scaling for the popup picker (0 to 100). Ignored in high-contrast mode.</description>
     </key>
@@ -29,7 +29,7 @@
       <default>15</default>
       <summary>Button highlight</summary>
       <!-- Strength of the selected button highlight, in all four selection styles. -->
-      <description>Fill opacity percentage for the selected button when selection-style is glass (0 to 100). Ignored in high-contrast mode.</description>
+      <description>Strength of the selected button highlight (0 to 100) for all four selection styles. Ignored in high-contrast mode.</description>
     </key>
     <key name="languages" type="as">
       <default>[]</default>

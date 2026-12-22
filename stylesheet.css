@@ -1,17 +1,14 @@
-/* Adapted from mirx 0.2.0 (stylesheet.css); keep in sync by hand. */
+/* Started from mirx 0.2.0 (stylesheet.css); its glass look now differs from mirx on purpose. */
 /* Scoped Vidrio dark-glass styles for the Moji accent picker overlay. */
 
 .moji-glass-shadow {
     border-radius: 22px;
     background-color: rgba(3, 2, 1, 0);
-    box-shadow: 0 10px 26px 0 rgba(0, 0, 0, 0.42);
+    box-shadow: 0 4px 14px 0 rgba(0, 0, 0, 0.18);
 }
 
 .moji-glass {
-    border: 1px solid rgba(255, 255, 255, 0.24);
-    background-gradient-direction: vertical;
-    background-gradient-start: rgba(255, 255, 255, 0.12);
-    background-gradient-end: rgba(20, 10, 30, 0.12);
+    border: 1px solid transparent;
 }
 
 .moji-glass.moji-picker-high-contrast {

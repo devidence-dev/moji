@@ -44,11 +44,11 @@ The system SHALL keep the picker non-interactive and SHALL remove every visual e
 - **THEN** the picker and its blur disappear
 
 ### Requirement: Dark glass surface
-The system SHALL draw the picker as a rounded (22 px radius, scaled by `picker-scale`) dark glass surface with a blurred backdrop of the content behind it, a faint `1px` border of `rgba(255, 255, 255, 0.24)`, refraction of the backdrop near the edge with boosted colour, and a separate soft shadow, regardless of the system light or dark style. The backdrop blur brightness SHALL be `0.55 × picker-translucency / 80`, where `picker-translucency` is 0–100 and defaults to 100.
+The system SHALL draw the picker as a rounded (22 px radius, scaled by `picker-scale`) dark glass surface with a blurred backdrop of the content behind it, a transparent `1px` border, refraction of the backdrop near the edge with boosted colour, a capped backdrop lifted towards white, a white `1px` line and glow along the top and bottom edges, a dark `1px` line along the sides, both lines softened over a bright backdrop, and a separate faint soft shadow, regardless of the system light or dark style. The backdrop blur brightness SHALL be `0.8 × picker-translucency / 80`, where `picker-translucency` is 0–100 and defaults to 80.
 
 #### Scenario: Default look
 - **WHEN** the picker opens with default settings
-- **THEN** it is a dark rounded bar with a blurred backdrop bent at its edge, a faint border and a shadow, and its characters are light
+- **THEN** it is a rounded glass bar with a capped, lifted blurred backdrop bent at its edge, a white line and glow on its top and bottom edges, a dark line on its sides, a faint shadow, and its characters are light
 
 #### Scenario: Light system style
 - **WHEN** the system uses the light style

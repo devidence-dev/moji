@@ -153,7 +153,7 @@ test('number selection inserts matching variant, closes picker, and consumes num
     session.handleTimeout();
     session.handleKeyEvent(release(26, 'e'));
 
-    const select = session.handleKeyEvent(press(10, '1'));
+    const select = session.handleKeyEvent(press(10, '1', { pickerDigit: 1 }));
     assert.equal(select.consume, true);
     assert.deepEqual(select.actions, [{ type: 'commit', text: 'è' }, { type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
@@ -299,7 +299,7 @@ test('unsupported key or out-of-range digit while open commits plain char and pa
     session.handleTimeout();
     session.handleKeyEvent(release(26, 'e'));
 
-    const other = session.handleKeyEvent(press(18, '9'));
+    const other = session.handleKeyEvent(press(18, '9', { pickerDigit: 9 }));
     assert.equal(other.consume, false);
     assert.deepEqual(other.actions, [{ type: 'commit', text: 'e' }, { type: 'hide' }]);
     assert.equal(session.state, SESSION_STATE.IDLE);
@@ -341,7 +341,7 @@ test('repeats of the held key while pending or open are consumed without disrupt
     assert.equal(session.state, SESSION_STATE.OPEN);
 
     // Selecting while still holding u, then receiving a trailing repeat of u in idle, consumes it.
-    session.handleKeyEvent(press(11, '2'));
+    session.handleKeyEvent(press(11, '2', { pickerDigit: 2 }));
     assert.equal(session.state, SESSION_STATE.IDLE);
     const trailingRepeat = session.handleKeyEvent(press(30, 'u', { isRepeat: true }));
     assert.equal(trailingRepeat.consume, true);

@@ -1,11 +1,16 @@
-// Adapted from mirx 0.2.0 (src/ui/tokens.js); keep in sync by hand.
+// Started from mirx 0.2.0 (src/ui/tokens.js); its glass look now differs from mirx on purpose.
 export const CORNER_RADIUS = 22;
 export const BLUR_RADIUS = 12;
-export const WHITE_ALPHAS = Object.freeze({
-    glassTop: 0.12,
-    glassBorder: 0.24,
-});
-export const GLASS_TINT = Object.freeze({ r: 20, g: 10, b: 30, a: 0.12 });
+// Glass body and edge, shared by the Shell shader and the Preferences preview.
+export const GLASS_CAP = 0.55;
+export const GLASS_LIFT = 0.16;
+export const GLASS_SIDE_SHADE = 0.58;
+// Apple's white edge light fades out near the ends of the top and bottom edges (share left at the very end).
+export const GLASS_EDGE_END = 0.55;
+// Edge light strength per unit of glass luminance: weaker over dark backdrops, full over light ones.
+export const GLASS_EDGE_GAIN = 2.3;
+// Share of both edge lines kept over a bright backdrop, where full strength makes the outline look cut out.
+export const GLASS_BRIGHT_EDGE = 0.25;
 
 export const WHITE_RGB = Object.freeze([255, 255, 255]);
 export const MOJI_CYAN = Object.freeze([19, 217, 229]);

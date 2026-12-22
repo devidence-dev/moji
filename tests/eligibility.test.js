@@ -6,6 +6,7 @@ function baseContext(overrides = {}) {
     return {
         hasFocus: true,
         sessionLocked: false,
+        composing: false,
         inputSourceType: 'xkb',
         contentPurpose: 'normal',
         contentHints: { hiddenText: false, sensitiveData: false },
@@ -33,6 +34,16 @@ test('unfocused, locked, and non-xkb input method contexts are rejected', () => 
     assert.equal(isEligibleContext(baseContext({ sessionLocked: true })), false);
     assert.equal(isEligibleContext(baseContext({ inputSourceType: 'ibus' })), false);
     assert.equal(isEligibleContext(baseContext({ inputSourceType: '' })), false);
+});
+
+test('composing (dead key or Compose preedit) contexts are rejected', () => {
+    assert.equal(isEligibleContext(baseContext({ composing: false })), true);
+    assert.equal(isEligibleContext(baseContext({ composing: true })), false);
+});
+
+test('missing composing state fails closed', () => {
+    assert.equal(isEligibleContext(baseContext({ composing: undefined })), false);
+    assert.equal(isEligibleContext(baseContext({ composing: null })), false);
 });
 
 test('unknown or missing context values fail closed and pass through', () => {

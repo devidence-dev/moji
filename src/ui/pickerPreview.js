@@ -1,4 +1,4 @@
-// Adapted from mirx 0.2.0 (src/ui/toolbarPreview.js); keep in sync by hand.
+// Started from mirx 0.2.0 (src/ui/toolbarPreview.js); its glass look now differs from mirx on purpose.
 import Cairo from 'cairo';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
@@ -7,8 +7,13 @@ import { computePickerMetrics, glassBrightness, highlightAlpha, selectedTextIsDa
 import {
     DARK_TEXT,
     FALLBACK_ACCENT,
+    GLASS_BRIGHT_EDGE,
+    GLASS_CAP,
+    GLASS_EDGE_END,
+    GLASS_EDGE_GAIN,
     GLASS_HIGHLIGHT,
-    GLASS_TINT,
+    GLASS_LIFT,
+    GLASS_SIDE_SHADE,
     HC_DARK,
     HC_PREVIEW_BG,
     INDEX_ALPHA,
@@ -19,9 +24,8 @@ import {
     MONO_FILL,
     SELECTED_BORDER_ALPHA,
     SELECTED_BORDER_PX,
-    WHITE_ALPHAS,
     WHITE_RGB,
-} from './tokens.js';
+} from '../core/tokens.js';
 
 const SAMPLE_VARIANTS = ['ú', 'ü', 'ù', 'û'];
 const PREVIEW_HEIGHT = 170;
@@ -141,6 +145,63 @@ function drawSelectedButton(cr, x, y, w, h, r, state) {
     return drawGlassSelectedButton(cr, x, y, w, h, r, state, alpha);
 }
 
+// Vertical gradient mirrored top/bottom; stops are [distance from the edge in px, alpha].
+function setMirroredGradient(cr, x, y, height, color, stops) {
+    const gradient = new Cairo.LinearGradient(x, y, x, y + height);
+    for (const [offset, alpha] of stops) {
+        gradient.addColorStopRGBA(offset / height, ...rgba(color, alpha));
+        gradient.addColorStopRGBA(1 - offset / height, ...rgba(color, alpha));
+    }
+    cr.setSource(gradient);
+}
+
+// Shader edge gain: min(1, GAIN * luminance) of the lifted glass, with the luminance scaled by GLASS_CAP * brightness.
+const edgeGain = (translucency) =>
+    Math.min(1, GLASS_EDGE_GAIN * (GLASS_LIFT + (1 - GLASS_LIFT) * GLASS_CAP * glassBrightness(translucency)));
+
+// Horizontal alpha mask: the white light is GLASS_EDGE_END * k at the ends, rising to k by 1.5 radii in.
+// It drops to GLASS_BRIGHT_EDGE on the right, where the preview backdrop is bright.
+function edgeEndMask(x, w, r, k) {
+    const a = 0.5 * r;
+    const b = 1.5 * r;
+    const gradient = new Cairo.LinearGradient(x, 0, x + w, 0);
+    const stops = [
+        [0, k * GLASS_EDGE_END],
+        [a, k * GLASS_EDGE_END],
+        [b, k],
+        [w - b, k * GLASS_BRIGHT_EDGE],
+        [w - a, k * GLASS_BRIGHT_EDGE * GLASS_EDGE_END],
+        [w, k * GLASS_BRIGHT_EDGE * GLASS_EDGE_END],
+    ];
+    for (const [dist, alpha] of stops) {
+        gradient.addColorStopRGBA(dist / w, 1, 1, 1, alpha);
+    }
+    return gradient;
+}
+
+// Same edge as the Shell shader: white on top and bottom, dark at the sides, blending along the corners.
+function drawGlassEdge(cr, x, y, w, h, r, lightMask) {
+    const strokeEdge = (color, stops) => {
+        setMirroredGradient(cr, x, y, h, color, stops);
+        rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r - 0.5);
+        cr.setLineWidth(1);
+        cr.stroke();
+    };
+    const dark = [0, 0.75, 1].map((k, i) => [(i * r) / 2, k * GLASS_SIDE_SHADE]);
+    const light = [1, 0.25, 0].map((k, i) => [(i * r) / 2, k]);
+    const darkMask = new Cairo.LinearGradient(x, 0, x + w, 0);
+    darkMask.addColorStopRGBA(0, 0, 0, 0, 1);
+    darkMask.addColorStopRGBA(1, 0, 0, 0, GLASS_BRIGHT_EDGE);
+    cr.pushGroup();
+    strokeEdge([0, 0, 0], dark);
+    cr.popGroupToSource();
+    cr.mask(darkMask);
+    cr.pushGroup();
+    strokeEdge(WHITE_RGB, light);
+    cr.popGroupToSource();
+    cr.mask(lightMask);
+}
+
 function drawPill(cr, width, height, state) {
     const metrics = computePickerMetrics(state.scale);
     const count = SAMPLE_VARIANTS.length;
@@ -155,23 +216,31 @@ function drawPill(cr, width, height, state) {
         fillRounded(cr, x, y, pillWidth, pillHeight, r, rgba(HC_DARK));
         strokeRounded(cr, x, y, pillWidth, pillHeight, r, WHITE, 2);
     } else {
-        // Soft concentric shadow approximating St's box-shadow: 0 10px 26px rgba(0,0,0,0.42).
+        // Soft concentric shadow approximating St's box-shadow: 0 4px 14px rgba(0,0,0,0.18).
         for (let d = 12; d > 0; d -= 1) {
-            fillRounded(cr, x - d, y + 4 - d, pillWidth + 2 * d, pillHeight + 2 * d, r + d, [0, 0, 0, 0.018]);
+            fillRounded(cr, x - d, y + 4 - d, pillWidth + 2 * d, pillHeight + 2 * d, r + d, [0, 0, 0, 0.008]);
         }
         cr.save();
         rounded(cr, x, y, pillWidth, pillHeight, r);
         cr.clip();
         drawBackdrop(cr, width, height);
-        cr.setSourceRGBA(0, 0, 0, 1 - glassBrightness(state.translucency));
+        // The preview scales its bright backdrop by GLASS_CAP * brightness (the shader caps instead), so translucency still changes it above 55%.
+        cr.setSourceRGBA(0, 0, 0, 1 - GLASS_CAP * glassBrightness(state.translucency));
         cr.paint();
-        const tint = new Cairo.LinearGradient(x, y, x, y + pillHeight);
-        tint.addColorStopRGBA(0, ...rgba(WHITE_RGB, WHITE_ALPHAS.glassTop));
-        tint.addColorStopRGBA(1, GLASS_TINT.r / 255, GLASS_TINT.g / 255, GLASS_TINT.b / 255, GLASS_TINT.a);
-        cr.setSource(tint);
+        cr.setSourceRGBA(...rgba(WHITE_RGB, GLASS_LIFT));
         cr.paint();
+        const lightMask = edgeEndMask(x, pillWidth, r, edgeGain(state.translucency));
+        cr.pushGroup();
+        setMirroredGradient(cr, x, y, pillHeight, WHITE_RGB, [
+            [0, 0.35],
+            [4, 0.17],
+            [10, 0],
+        ]);
+        cr.paint();
+        cr.popGroupToSource();
+        cr.mask(lightMask);
         cr.restore();
-        strokeRounded(cr, x, y, pillWidth, pillHeight, r, rgba(WHITE_RGB, WHITE_ALPHAS.glassBorder));
+        drawGlassEdge(cr, x, y, pillWidth, pillHeight, r, lightMask);
     }
 
     const unselectedIndexColor = rgba(WHITE_RGB, state.highContrast ? INDEX_HC_ALPHA : INDEX_ALPHA);

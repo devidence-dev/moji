@@ -38,7 +38,7 @@ test('picker-translucency and picker-button-opacity have range 0..100 and moji d
     assert.ok(translucency);
     assert.match(translucency, /type="i"/);
     assert.match(translucency, /<range min="0" max="100"\/>/);
-    assert.match(translucency, /<default>100<\/default>/);
+    assert.match(translucency, /<default>80<\/default>/);
 
     const buttonOpacity = extractKeyBlock('picker-button-opacity');
     assert.ok(buttonOpacity);

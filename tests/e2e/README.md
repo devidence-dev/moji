@@ -4,7 +4,7 @@ Headless GNOME Shell check for moji. Runs only on the Ubuntu test laptop (LPX1),
 
 ## What it checks
 
-Tap, rollover, hold+digit, arrows+Enter, Esc, Shift, Ctrl (no insert), terminal and password bypass (hold repeats, no picker), and a control run with the extension off.
+Tap, rollover, hold+digit, arrows+Enter, Esc, Shift, Ctrl (no insert), a dead-key check (dead acute then `a` gives `á`, on the `us+intl` layout), terminal and password bypass (hold repeats, no picker), and a control run with the extension off.
 
 ## How to run
 
@@ -13,7 +13,7 @@ Tap, rollover, hold+digit, arrows+Enter, Esc, Shift, Ctrl (no insert), terminal 
 3. Copy `app.py`, `driver.py`, `run.sh` to `/tmp/moji-test/`.
 4. `cd /tmp/moji-test && ./run.sh off` (control), then `./run.sh on`.
 
-Expected output of `on`: `SUMMARY 13 / 13`.
+Expected output of `on`: `SUMMARY 14 / 14`. The `on` run (no languages) uses the `us+intl` layout, so the apostrophe key is dead; the `off` and `on es` runs use `us`.
 
 Languages run: `./run.sh on es` sets `languages` to `['es']` and checks the Spanish accents (hold a → á, hold u → ú, hold n → ñ). Expected: `SUMMARY 3 / 3`. The setting is written with `gsettings` into the isolated keyfile backend only (`GSETTINGS_BACKEND=keyfile`, schemas from `$T/env/...`); the user's real dconf is not touched. Comma-separated values are allowed (e.g. `./run.sh on es,pt`).
 

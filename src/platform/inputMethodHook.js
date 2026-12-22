@@ -118,7 +118,7 @@ function createFilterKeyOverride(hook) {
     return (originalMethod) =>
         function (event) {
             if (this === Main.inputMethod && hook._onFilterKeyEvent(event)) {
-                // Unverified at runtime: returning true without notify_key_event drops the key event.
+                // Returning true without notify_key_event drops the key event.
                 return true;
             }
             return originalMethod.call(this, event);
@@ -206,7 +206,7 @@ export class InputMethodHook {
      */
     commit(text) {
         if (!this._enabled || typeof text !== 'string' || text.length === 0) return;
-        // Unverified at runtime: Main.inputMethod.commit(text) inserts Unicode directly in plain xkb mode.
+        // Main.inputMethod.commit(text) inserts Unicode directly in plain xkb mode.
         Main.inputMethod.commit(text);
     }
 
@@ -250,7 +250,6 @@ export class InputMethodHook {
     }
 
     _installOverrides() {
-        // Unverified at runtime: InjectionManager vfunc overrides on Main.inputMethod in a running Shell.
         this._injectionManager.overrideMethod(
             InputMethod.prototype,
             'vfunc_filter_key_event',
@@ -331,6 +330,8 @@ export class InputMethodHook {
             {
                 hasFocus: Boolean(Main.inputMethod.currentFocus),
                 sessionLocked: Main.sessionMode.isLocked,
+                // Dead keys and Compose: while an IBus preedit is showing, the composing keys belong to IBus.
+                composing: Boolean(Main.inputMethod._preeditVisible && Main.inputMethod._preeditStr),
                 inputSourceType: currentSource ? currentSource.type : null,
                 rawPurpose: Main.inputMethod.content_purpose,
                 rawHints: Main.inputMethod.content_hints,

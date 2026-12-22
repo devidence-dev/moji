@@ -79,7 +79,7 @@ test('invalid, empty, mistyped, and missing selection styles fall back to glass'
 
 test('exported selection style constants are frozen and aligned', () => {
     assert.equal(DEFAULT_SELECTION_STYLE, 'glass');
-    assert.equal(GLASS_REFERENCE_BRIGHTNESS, 0.55);
+    assert.equal(GLASS_REFERENCE_BRIGHTNESS, 0.8);
     assert.deepEqual(SELECTION_STYLE_CLASSES, [
         'moji-selection-glass',
         'moji-selection-gradient',
@@ -104,8 +104,8 @@ test('resolvePickerScale rounds, clamps, and falls back to default', () => {
     }
 });
 
-test('resolvePickerTranslucency rounds, clamps, and falls back to default 100', () => {
-    assert.equal(DEFAULT_PICKER_TRANSLUCENCY, 100);
+test('resolvePickerTranslucency rounds, clamps, and falls back to default 80', () => {
+    assert.equal(DEFAULT_PICKER_TRANSLUCENCY, 80);
     assert.equal(MIN_PICKER_TRANSLUCENCY, 0);
     assert.equal(MAX_PICKER_TRANSLUCENCY, 100);
     assert.equal(resolvePickerTranslucency(80), 80);
@@ -138,16 +138,16 @@ test('resolvePickerButtonOpacity rounds, clamps, and falls back to default 15', 
     }
 });
 
-test('glassBrightness maps translucency using 0.55 * translucency / 80', () => {
-    assert.equal(glassBrightness(), 0.6875);
-    assert.equal(glassBrightness(80), 0.55);
+test('glassBrightness maps translucency using 0.8 * translucency / 80', () => {
+    assert.equal(glassBrightness(), 0.8);
+    assert.equal(glassBrightness(80), 0.8);
     assert.equal(glassBrightness(0), 0);
-    assert.equal(glassBrightness(40), 0.275);
-    assert.ok(Math.abs(glassBrightness(100) - 0.6875) < 1e-12);
+    assert.equal(glassBrightness(40), 0.4);
+    assert.ok(Math.abs(glassBrightness(100) - 1) < 1e-12);
     assert.equal(glassBrightness(-20), 0);
-    assert.ok(Math.abs(glassBrightness(140) - 0.6875) < 1e-12);
-    assert.equal(glassBrightness(Number.NaN), 0.6875);
-    assert.equal(glassBrightness(undefined), 0.6875);
+    assert.ok(Math.abs(glassBrightness(140) - 1) < 1e-12);
+    assert.equal(glassBrightness(Number.NaN), 0.8);
+    assert.equal(glassBrightness(undefined), 0.8);
 });
 
 test('highlightAlpha gives each style its designed strength at 28, and fades it at the default 15', () => {
