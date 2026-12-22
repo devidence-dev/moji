@@ -10,7 +10,7 @@ Nothing in groups 2–4 starts until 1.6 records GO. The spike code lives in a s
 - [x] 1.4 **Variant B:** prototype `Shell.BlurEffect` `BACKGROUND` mode on a backdrop wrapped by a masked `RoundedClip`. Run only if A fails a check in 1.5.
 - [x] 1.5 Run the seven checks from `design.md` §4 for the variant under test: rounded corners at 400 % magnification (1x and 2x), live alignment within 1 physical px, fractional scale (125 %, 150 %), two monitors with different scales, frame stutter with a video under the picker, no self-reflection after repeated show/hide/move, and cleanup on disable with no Shell errors. Record results per check in `tests/MANUAL.md` ("Spike: picker glass"). **(GNOME session, user review of the visuals.)** Headless checks run; user visual review and real video pending. Approved by the user in the LPX1 real session on 2026-12-21; video under the picker, 200 % and 400 % magnification were not reported.
 - [x] 1.6 Record the decision in `design.md` §4 ("Spike results"): GO with variant A or B, or NO-GO. Verify by review that the record lists every check with pass/fail and the frame measurement.
-- [ ] 1.7 If NO-GO: stop, record the failed check in `design.md`, and ask the user to confirm fallback F (`design.md` §5). Do not continue to group 2 without that answer. Not triggered (1.6 is GO).
+- [x] 1.7 If NO-GO: stop, record the failed check in `design.md`, and ask the user to confirm fallback F (`design.md` §5). Do not continue to group 2 without that answer. Not triggered (1.6 is GO). N/A: not triggered.
 
 ## 2. Picker glass look
 
@@ -40,6 +40,6 @@ Starts only after GO in 1.6. Use the variant recorded there.
 ## 5. Integration validation
 
 - [x] 5.1 Run `npm test`, `npm run check`, `npm run lint` and `npm run glsl` (or record that it is skipped if `scripts/glsl-check.js` was not copied). Verify: all pass; paste the output summary into the change. (`npm run glsl` omitted per `design.md` §10; Biome run excluding `temp/`.)
-- [ ] 5.2 Run `npm run pack` and confirm the zip contains the new `src/` files and `schemas/` and no mirx files. Verify: `tests/package.test.js` updated and passing. (Schema validated and zip contents verified on LPX1: 25 files, all new `src/` modules and `schemas/` present, 0 mirx files.) Pending: `npm run pack` not run (no `glib-compile-schemas` here); zip contents checked on LPX1 with an equivalent script.
+- [x] 5.2 Run `npm run pack` and confirm the zip contains the new `src/` files and `schemas/` and no mirx files. Verify: `tests/package.test.js` updated and passing. (Schema validated and zip contents verified on LPX1: 25 files, all new `src/` modules and `schemas/` present, 0 mirx files.) Run 2026-12-21: 26 files, no mirx files; `glib-compile-schemas` ran on LPX1 through a wrapper, `zip` through the Python fallback.
 - [x] 5.3 Run `openspec validate adopt-glass-picker --strict`. Verify: valid.
 - [x] 5.4 (GNOME session, user) Run the picker and appearance checks in `tests/MANUAL.md` on the test laptop and record results. Leave any unrun check pending. Approved by the user in the LPX1 real session on 2026-12-21; video under the picker, 200 % and 400 % magnification were not reported.

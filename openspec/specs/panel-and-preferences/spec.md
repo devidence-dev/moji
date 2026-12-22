@@ -7,7 +7,7 @@ Adds a top-bar panel indicator and a preferences window so users can access Moji
 ## Requirements
 
 ### Requirement: Top-bar panel indicator
-The system SHALL display a symbolic Moji icon in the GNOME Shell top bar while the extension is enabled and `show-panel-indicator` is true (default), provide a menu entry that opens Moji's preferences window, and remove the indicator immediately when `show-panel-indicator` is turned off or the extension is disabled.
+The system SHALL display a symbolic Moji icon in the GNOME Shell top bar while the extension is enabled and `show-panel-indicator` is true (default). Its menu SHALL contain a single `Preferences` action, as in mirx, and the switch that controls the icon SHALL be titled "Show icon in top bar". Turning `show-panel-indicator` off or disabling the extension SHALL remove the icon immediately.
 
 #### Scenario: Enable and disable
 - **WHEN** the extension is enabled with `show-panel-indicator` enabled
@@ -24,20 +24,26 @@ The system SHALL display a symbolic Moji icon in the GNOME Shell top bar while t
 - **THEN** the panel indicator never takes keyboard focus, intercepts typing, or displays typed text
 
 ### Requirement: Preferences window and persistence
-The system SHALL provide a GTK4/Libadwaita preferences window backed by GSettings (`org.gnome.shell.extensions.moji`) with a live picker preview, a segmented control for `selection-style`, a slider for `picker-scale` (`75%`–`150%`), a slider for `picker-opacity` (`30%`–`100%`), a slider for `selection-opacity` (`30%`–`100%`), and a `Languages` group of switches for `languages` (GSettings `as`, default `[]` following the system locale), persisting all choices across sessions.
+The system SHALL provide a GTK4/Libadwaita preferences window backed by GSettings (`org.gnome.shell.extensions.moji`), with pages in the order General, Appearance and Languages, and SHALL persist all choices across sessions.
+
+#### Scenario: Page contents
+- **WHEN** the user opens Preferences
+- **THEN** General holds the hold-delay slider and the "Show icon in top bar" switch
+- **AND** Appearance holds a "Picker Appearance" group with a segmented control for `selection-style` (`Glass`, `Moji gradient`, `Monochrome`, `System accent`), a `picker-scale` slider (75–150%), a "Glass translucency" slider for `picker-translucency` (0–100%) and a "Button highlight" slider for `picker-button-opacity` (0–100%), plus a read-only "Preview" group that redraws when these settings change
+- **AND** Languages holds a `Languages` group of switches for `languages`
 
 #### Scenario: Change selection highlight style
-- **WHEN** the user selects `Moji gradient`, `Monochrome`, or `System accent` in the segmented control in Preferences
-- **THEN** the live preview updates immediately and the setting is persisted in GSettings across reopening Preferences or restarting the session
+- **WHEN** the user selects `Glass`, `Moji gradient`, `Monochrome` or `System accent` in Preferences
+- **THEN** the preview updates immediately and the choice is persisted in GSettings
 
 #### Scenario: Adjust picker size and opacities
-- **WHEN** the user drags the size (`75%`–`150%`), background opacity (`30%`–`100%`), or highlight opacity (`30%`–`100%`) slider in Preferences
-- **THEN** the live preview scales or updates background and highlight translucency independently and immediately, persisting the integer percentages in GSettings
+- **WHEN** the user drags the popup size, glass translucency or button highlight slider
+- **THEN** the preview updates immediately and the integer value is persisted in GSettings
 
 #### Scenario: Toggle preferred languages
-- **WHEN** the user toggles one or more switches in the `Languages` group (`Español`, `Français`, `Deutsch`, `Português`, `Italiano`, `Català`)
-- **THEN** `languages` is persisted as a string array (`as`) in GSettings and the picker orders those languages' variants first without restarting; leaving all switches off (`[]`) follows the system locale
+- **WHEN** the user toggles one or more switches in the `Languages` group
+- **THEN** `languages` is persisted as a string array (`as`) and the picker orders those languages' variants first without restarting; leaving all switches off (`[]`) follows the system locale
 
 #### Scenario: Default values
 - **WHEN** the extension is installed with no prior user configuration
-- **THEN** `selection-style` defaults to `moji-gradient`, `picker-scale` defaults to `100`, `picker-opacity` defaults to `75`, `selection-opacity` defaults to `75`, `languages` defaults to `[]`, `show-panel-indicator` defaults to `true`, and `hold-delay-ms` defaults to `500`
+- **THEN** `selection-style` defaults to `glass`, `picker-scale` to `100`, `picker-translucency` to `100`, `picker-button-opacity` to `15`, `languages` to `[]`, `show-panel-indicator` to `true`, and `hold-delay-ms` to `500`

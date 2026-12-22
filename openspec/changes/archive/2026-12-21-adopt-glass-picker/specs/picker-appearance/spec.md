@@ -34,23 +34,23 @@ The system SHALL show each variant as a rounded vertical button containing its c
 - **THEN** the buttons are numbered 1 to 5 and the highlight moves with the selection
 
 ### Requirement: Selection highlight styles
-The system SHALL highlight the selected variant according to `selection-style`, which is `glass` (default), `moji-gradient`, `monochrome` or `system-accent`. Unknown values SHALL fall back to `glass`.
+Outside high contrast, every highlight SHALL have a `2px` ring of `rgba(255, 255, 255, 0.4)`. The system SHALL highlight the selected variant according to `selection-style`, which is `glass` (default), `moji-gradient`, `monochrome` or `system-accent`. Unknown values SHALL fall back to `glass`.
 
 #### Scenario: Glass highlight (default)
 - **WHEN** `selection-style` is `glass`
-- **THEN** the selected button has a translucent white fill whose strength follows `picker-button-opacity / 100`, a `2px` border of `rgba(255, 255, 255, 0.4)`, a top-to-bottom fill and white text
+- **THEN** the selected button has a top-to-bottom translucent white fill whose strength follows `picker-button-opacity`, with white text, or dark text once the top of the fill is above 0.45 alpha
 
 #### Scenario: Moji gradient highlight
 - **WHEN** `selection-style` is `moji-gradient`
-- **THEN** the selected button has Moji's cyan-to-blue gradient, at alpha 0.75 when the button highlight is at its default, and white text
+- **THEN** the selected button has Moji's cyan-to-blue gradient, at alpha 0.75 when `picker-button-opacity` is 28, and white text
 
 #### Scenario: Monochrome highlight
 - **WHEN** `selection-style` is `monochrome`
-- **THEN** the selected button has a light fill with dark text
+- **THEN** the selected button has a light fill, with dark text above 0.45 alpha and white text below it
 
 #### Scenario: System accent highlight
 - **WHEN** `selection-style` is `system-accent`
-- **THEN** the selected button uses GNOME's system accent colour, at alpha 0.75 when the button highlight is at its default, with the accent foreground colour for text
+- **THEN** the selected button uses GNOME's system accent colour, at alpha 0.75 when `picker-button-opacity` is 28, with the accent foreground colour for text
 
 #### Scenario: Invalid stored value
 - **WHEN** `selection-style` holds a value that is not one of the four
@@ -59,9 +59,13 @@ The system SHALL highlight the selected variant according to `selection-style`, 
 ### Requirement: Button highlight setting
 The system SHALL use `picker-button-opacity` (0–100, default 15) to set the strength of the selected highlight in all four styles. At 28 each style SHALL show its designed strength; lower values SHALL fade it and 100 SHALL make it solid.
 
-#### Scenario: Button highlight at default
-- **WHEN** `picker-button-opacity` is 28
-- **THEN** the selected button fill is `rgba(255, 255, 255, 0.28)`
+#### Scenario: Button highlight at its default
+- **WHEN** `picker-button-opacity` is 15 and `selection-style` is `glass`
+- **THEN** the highlight has a strength of 0.15
+
+#### Scenario: Button highlight at maximum
+- **WHEN** `picker-button-opacity` is 100
+- **THEN** the highlight of every style is at its strongest
 
 ### Requirement: High contrast stays opaque
 The system SHALL keep the picker opaque with a solid border when high contrast is enabled, regardless of `picker-translucency` and `picker-button-opacity`, and SHALL keep the selected variant clearly readable.
