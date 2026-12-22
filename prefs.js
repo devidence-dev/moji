@@ -1,24 +1,20 @@
 import Adw from 'gi://Adw';
-import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {
-    APPEARANCE_PALETTE,
-    DEFAULT_PICKER_OPACITY,
+    DEFAULT_PICKER_BUTTON_OPACITY,
     DEFAULT_PICKER_SCALE,
-    DEFAULT_SELECTION_OPACITY,
-    MAX_PICKER_OPACITY,
+    DEFAULT_PICKER_TRANSLUCENCY,
+    MAX_PICKER_BUTTON_OPACITY,
     MAX_PICKER_SCALE,
-    MAX_SELECTION_OPACITY,
-    MIN_PICKER_OPACITY,
+    MAX_PICKER_TRANSLUCENCY,
+    MIN_PICKER_BUTTON_OPACITY,
     MIN_PICKER_SCALE,
-    MIN_SELECTION_OPACITY,
-    computePickerColors,
-    computePickerMetrics,
-    resolvePickerOpacity,
+    MIN_PICKER_TRANSLUCENCY,
+    resolvePickerButtonOpacity,
     resolvePickerScale,
-    resolveSelectionOpacity,
+    resolvePickerTranslucency,
     resolveSelectionStyle,
     snapSliderValue,
 } from './src/core/appearance.js';
@@ -29,16 +25,18 @@ import {
     MIN_HOLD_DELAY_MS,
     resolveHoldDelayMs,
 } from './src/core/holdSession.js';
+import { createPickerPreview } from './src/ui/pickerPreview.js';
 
 const SELECTION_STYLE_KEY = 'selection-style';
 const PICKER_SCALE_KEY = 'picker-scale';
-const PICKER_OPACITY_KEY = 'picker-opacity';
-const SELECTION_OPACITY_KEY = 'selection-opacity';
+const PICKER_TRANSLUCENCY_KEY = 'picker-translucency';
+const PICKER_BUTTON_OPACITY_KEY = 'picker-button-opacity';
 const LANGUAGES_KEY = 'languages';
 const SHOW_PANEL_INDICATOR_KEY = 'show-panel-indicator';
 const HOLD_DELAY_MS_KEY = 'hold-delay-ms';
 
 const SELECTION_OPTIONS = [
+    { name: 'glass', label: 'Glass' },
     { name: 'moji-gradient', label: 'Moji gradient' },
     { name: 'monochrome', label: 'Monochrome' },
     { name: 'system-accent', label: 'System accent' },
@@ -46,176 +44,14 @@ const SELECTION_OPTIONS = [
 
 const SCALE_STEP = 5;
 
-function getAppearance(styleManager) {
-    if (styleManager.high_contrast) {
-        return 'high-contrast';
+function readAccentRgb(styleManager) {
+    try {
+        const rgba = styleManager.get_accent_color_rgba?.();
+        if (rgba) return [rgba.red, rgba.green, rgba.blue];
+    } catch {
+        // Older libadwaita without accent colour API falls back in pickerPreview.js.
     }
-    return styleManager.dark ? 'dark' : 'light';
-}
-
-function getPreviewBackdropCss(appearance) {
-    if (appearance === 'high-contrast') {
-        return 'background-color: #000000; border: 1px solid #ffffff;';
-    }
-    if (appearance === 'light') {
-        return (
-            'background-color: #deddda;' +
-            'background-image: repeating-linear-gradient(' +
-            '45deg, rgba(255, 255, 255, 0.55) 0, rgba(255, 255, 255, 0.55) 12px,' +
-            'transparent 12px, transparent 24px);' +
-            'border: 1px solid alpha(currentColor, 0.12);'
-        );
-    }
-    return (
-        'background-color: #242428;' +
-        'background-image: repeating-linear-gradient(' +
-        '45deg, rgba(255, 255, 255, 0.08) 0, rgba(255, 255, 255, 0.08) 12px,' +
-        'transparent 12px, transparent 24px);' +
-        'border: 1px solid alpha(currentColor, 0.12);'
-    );
-}
-
-function getPaletteMode(appearance) {
-    return APPEARANCE_PALETTE[appearance] ?? APPEARANCE_PALETTE.dark;
-}
-
-function getPanelBorderCss(appearance) {
-    const { panelBorder, panelShadow } = getPaletteMode(appearance);
-    return `border: ${panelBorder}; box-shadow: ${panelShadow};`;
-}
-
-function getUnselectedTextColors(appearance) {
-    const { unselectedChar, unselectedIndex } = getPaletteMode(appearance);
-    return { char: unselectedChar, index: unselectedIndex };
-}
-
-function getSelectedTileCss(style, appearance, colors) {
-    if (style === 'monochrome') {
-        if (appearance === 'high-contrast') {
-            return 'background-color: #ffffff; color: #111111; border: 1px solid #ffffff;';
-        }
-        const fg = appearance === 'light' ? '#f6f5f4' : '#1c1c1e';
-        return `background-color: ${colors.monochromeBackground}; color: ${fg};`;
-    }
-
-    if (style === 'system-accent') {
-        if (appearance === 'high-contrast') {
-            return 'background-color: var(--accent-bg-color); color: var(--accent-fg-color); border: 1px solid #ffffff;';
-        }
-        return (
-            `background-color: color-mix(in srgb, var(--accent-bg-color) ${colors.selectionOpacity}%, transparent);` +
-            'color: var(--accent-fg-color);'
-        );
-    }
-
-    const border = appearance === 'high-contrast' ? 'border: 1px solid #ffffff;' : '';
-    return (
-        `background-image: linear-gradient(to right, ${colors.gradientStart}, ${colors.gradientEnd});` +
-        `color: #ffffff; ${border}`
-    );
-}
-
-function buildPreviewCss({ appearance, style, scale, opacity, selectionOpacity }) {
-    const metrics = computePickerMetrics(scale);
-    const colors = computePickerColors({ appearance, opacity, selectionOpacity });
-    const backdrop = getPreviewBackdropCss(appearance);
-    const panelBorder = getPanelBorderCss(appearance);
-    const unselected = getUnselectedTextColors(appearance);
-    const selectedTile = getSelectedTileCss(style, appearance, colors);
-
-    return `
-        .moji-preview-backdrop {
-            min-height: 140px;
-            border-radius: 12px;
-            padding: 20px;
-            ${backdrop}
-        }
-        .moji-preview-panel {
-            background-color: ${colors.panelBackground};
-            border-radius: ${metrics.panelRadiusPx}px;
-            padding: ${metrics.panelPaddingPx}px;
-            ${panelBorder}
-        }
-        .moji-preview-tile {
-            min-width: ${metrics.itemMinWidthPx}px;
-            padding: ${metrics.itemPaddingVPx}px ${metrics.itemPaddingHPx}px;
-            border-radius: ${metrics.itemRadiusPx}px;
-        }
-        .moji-preview-tile-selected {
-            ${selectedTile}
-        }
-        .moji-preview-char {
-            font-size: ${metrics.charFontSizePt}pt;
-            font-weight: 500;
-            color: ${unselected.char};
-        }
-        .moji-preview-index {
-            font-size: ${metrics.indexFontSizePt}pt;
-            font-weight: 600;
-            color: ${unselected.index};
-        }
-        .moji-preview-tile-selected .moji-preview-char,
-        .moji-preview-tile-selected .moji-preview-index {
-            color: inherit;
-        }
-    `;
-}
-
-function createPreviewTile(charText, indexText, selected) {
-    const tile = new Gtk.Box({
-        orientation: Gtk.Orientation.VERTICAL,
-        halign: Gtk.Align.CENTER,
-        valign: Gtk.Align.CENTER,
-        css_classes: selected ? ['moji-preview-tile', 'moji-preview-tile-selected'] : ['moji-preview-tile'],
-    });
-
-    const charLabel = new Gtk.Label({
-        label: charText,
-        halign: Gtk.Align.CENTER,
-        css_classes: ['moji-preview-char'],
-    });
-
-    const indexLabel = new Gtk.Label({
-        label: indexText,
-        halign: Gtk.Align.CENTER,
-        css_classes: ['moji-preview-index'],
-    });
-
-    tile.append(charLabel);
-    tile.append(indexLabel);
-    return tile;
-}
-
-function createPreviewGroup() {
-    const group = new Adw.PreferencesGroup({
-        title: 'Preview',
-    });
-
-    const backdrop = new Gtk.Box({
-        orientation: Gtk.Orientation.HORIZONTAL,
-        halign: Gtk.Align.FILL,
-        valign: Gtk.Align.CENTER,
-        hexpand: true,
-        css_classes: ['moji-preview-backdrop'],
-    });
-
-    const panel = new Gtk.Box({
-        orientation: Gtk.Orientation.HORIZONTAL,
-        halign: Gtk.Align.CENTER,
-        valign: Gtk.Align.CENTER,
-        hexpand: true,
-        css_classes: ['moji-preview-panel'],
-    });
-
-    const tileOne = createPreviewTile('ú', '1', true);
-    const tileTwo = createPreviewTile('ü', '2', false);
-
-    panel.append(tileOne);
-    panel.append(tileTwo);
-    backdrop.append(panel);
-    group.add(backdrop);
-
-    return { group, panel, tiles: [tileOne, tileTwo] };
+    return null;
 }
 
 function createSelectionStyleRow(settings) {
@@ -319,7 +155,7 @@ function createSliderRow(settings, config) {
         round_digits: 0,
     });
     scale.set_value(initialValue);
-    scale.add_mark(config.defaultValue, Gtk.PositionType.BOTTOM, null);
+    scale.add_mark(config.defaultValue, Gtk.PositionType.BOTTOM, 'Default');
 
     const valueLabel = new Gtk.Label({
         label: `${initialValue}${unit}`,
@@ -401,57 +237,12 @@ export default class MojiPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         const styleManager = Adw.StyleManager.get_default();
-        const display = Gdk.Display.get_default();
-        const cssProvider = new Gtk.CssProvider();
+        window.set_default_size(680, 720);
 
-        if (display) {
-            Gtk.StyleContext.add_provider_for_display(display, cssProvider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-        }
-
-        const page = new Adw.PreferencesPage({
-            title: 'Appearance',
-            icon_name: 'preferences-desktop-appearance-symbolic',
+        const generalPage = new Adw.PreferencesPage({
+            title: 'General',
+            icon_name: 'preferences-system-symbolic',
         });
-
-        const preview = createPreviewGroup();
-        const appearanceGroup = new Adw.PreferencesGroup({
-            title: 'Picker Appearance',
-        });
-
-        const styleRow = createSelectionStyleRow(settings);
-        const scaleRow = createSliderRow(settings, {
-            key: PICKER_SCALE_KEY,
-            title: 'Popup size',
-            subtitle: 'Scale of the accent picker',
-            min: MIN_PICKER_SCALE,
-            max: MAX_PICKER_SCALE,
-            defaultValue: DEFAULT_PICKER_SCALE,
-            resolve: resolvePickerScale,
-        });
-        const opacityRow = createSliderRow(settings, {
-            key: PICKER_OPACITY_KEY,
-            title: 'Background opacity',
-            subtitle: 'Glass surface translucency',
-            min: MIN_PICKER_OPACITY,
-            max: MAX_PICKER_OPACITY,
-            defaultValue: DEFAULT_PICKER_OPACITY,
-            resolve: resolvePickerOpacity,
-        });
-        const selectionOpacityRow = createSliderRow(settings, {
-            key: SELECTION_OPACITY_KEY,
-            title: 'Highlight opacity',
-            subtitle: 'Selected character highlight translucency',
-            min: MIN_SELECTION_OPACITY,
-            max: MAX_SELECTION_OPACITY,
-            defaultValue: DEFAULT_SELECTION_OPACITY,
-            resolve: resolveSelectionOpacity,
-        });
-
-        appearanceGroup.add(styleRow.row);
-        appearanceGroup.add(scaleRow.row);
-        appearanceGroup.add(opacityRow.row);
-        appearanceGroup.add(selectionOpacityRow.row);
-
         const generalGroup = new Adw.PreferencesGroup({
             title: 'General',
         });
@@ -469,12 +260,68 @@ export default class MojiPreferences extends ExtensionPreferences {
             resolve: resolveHoldDelayMs,
         });
         const indicatorRow = new Adw.SwitchRow({
-            title: 'Show panel indicator',
-            subtitle: 'Display the Moji icon in the top bar',
+            title: 'Show icon in top bar',
         });
         settings.bind(SHOW_PANEL_INDICATOR_KEY, indicatorRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         generalGroup.add(holdDelayRow.row);
         generalGroup.add(indicatorRow);
+        generalPage.add(generalGroup);
+
+        const appearancePage = new Adw.PreferencesPage({
+            title: 'Appearance',
+            icon_name: 'preferences-desktop-appearance-symbolic',
+        });
+        const appearanceGroup = new Adw.PreferencesGroup({
+            title: 'Picker Appearance',
+        });
+        const styleRow = createSelectionStyleRow(settings);
+        const scaleRow = createSliderRow(settings, {
+            key: PICKER_SCALE_KEY,
+            title: 'Popup size',
+            subtitle: 'Scale of the accent picker',
+            min: MIN_PICKER_SCALE,
+            max: MAX_PICKER_SCALE,
+            defaultValue: DEFAULT_PICKER_SCALE,
+            resolve: resolvePickerScale,
+        });
+        const translucencyRow = createSliderRow(settings, {
+            key: PICKER_TRANSLUCENCY_KEY,
+            title: 'Glass translucency',
+            subtitle: 'Backdrop blur brightness of the glass surface',
+            min: MIN_PICKER_TRANSLUCENCY,
+            max: MAX_PICKER_TRANSLUCENCY,
+            defaultValue: DEFAULT_PICKER_TRANSLUCENCY,
+            resolve: resolvePickerTranslucency,
+        });
+        const buttonOpacityRow = createSliderRow(settings, {
+            key: PICKER_BUTTON_OPACITY_KEY,
+            title: 'Button highlight',
+            subtitle: 'Strength of the highlight on the selected character',
+            min: MIN_PICKER_BUTTON_OPACITY,
+            max: MAX_PICKER_BUTTON_OPACITY,
+            defaultValue: DEFAULT_PICKER_BUTTON_OPACITY,
+            resolve: resolvePickerButtonOpacity,
+        });
+
+        appearanceGroup.add(styleRow.row);
+        appearanceGroup.add(scaleRow.row);
+        appearanceGroup.add(translucencyRow.row);
+        appearanceGroup.add(buttonOpacityRow.row);
+
+        const readPreviewState = () => ({
+            selectionStyle: resolveSelectionStyle(settings.get_string(SELECTION_STYLE_KEY)),
+            scale: resolvePickerScale(settings.get_int(PICKER_SCALE_KEY)),
+            translucency: resolvePickerTranslucency(settings.get_int(PICKER_TRANSLUCENCY_KEY)),
+            buttonOpacity: resolvePickerButtonOpacity(settings.get_int(PICKER_BUTTON_OPACITY_KEY)),
+            highContrast: Boolean(styleManager.high_contrast),
+            accentRgb: readAccentRgb(styleManager),
+        });
+        const preview = createPickerPreview(readPreviewState());
+        const previewGroup = new Adw.PreferencesGroup({ title: 'Preview' });
+        previewGroup.add(preview.actor);
+
+        appearancePage.add(appearanceGroup);
+        appearancePage.add(previewGroup);
 
         const languagesPage = new Adw.PreferencesPage({
             title: 'Languages',
@@ -483,47 +330,30 @@ export default class MojiPreferences extends ExtensionPreferences {
         const languages = createLanguagesGroup(settings);
         languagesPage.add(languages.group);
 
-        page.add(preview.group);
-        page.add(appearanceGroup);
-        page.add(generalGroup);
-        window.set_default_size(640, 780);
-        window.add(page);
+        window.add(generalPage);
+        window.add(appearancePage);
         window.add(languagesPage);
 
         const updatePreview = () => {
-            const appearance = getAppearance(styleManager);
-            const style = resolveSelectionStyle(settings.get_string(SELECTION_STYLE_KEY));
-            const scale = resolvePickerScale(settings.get_int(PICKER_SCALE_KEY));
-            const opacity = resolvePickerOpacity(settings.get_int(PICKER_OPACITY_KEY));
-            const selectionOpacity = resolveSelectionOpacity(settings.get_int(SELECTION_OPACITY_KEY));
-            const metrics = computePickerMetrics(scale);
-
-            preview.panel.spacing = metrics.panelSpacingPx;
-            for (const tile of preview.tiles) {
-                tile.spacing = metrics.itemSpacingPx;
-            }
-
-            cssProvider.load_from_string(buildPreviewCss({ appearance, style, scale, opacity, selectionOpacity }));
+            preview.update(readPreviewState());
         };
-
-        updatePreview();
 
         const settingsSignalIds = [
             styleRow.signalId,
             scaleRow.signalId,
-            opacityRow.signalId,
-            selectionOpacityRow.signalId,
+            translucencyRow.signalId,
+            buttonOpacityRow.signalId,
             holdDelayRow.signalId,
             languages.signalId,
             settings.connect(`changed::${SELECTION_STYLE_KEY}`, updatePreview),
             settings.connect(`changed::${PICKER_SCALE_KEY}`, updatePreview),
-            settings.connect(`changed::${PICKER_OPACITY_KEY}`, updatePreview),
-            settings.connect(`changed::${SELECTION_OPACITY_KEY}`, updatePreview),
+            settings.connect(`changed::${PICKER_TRANSLUCENCY_KEY}`, updatePreview),
+            settings.connect(`changed::${PICKER_BUTTON_OPACITY_KEY}`, updatePreview),
         ];
 
         const styleSignalIds = [
-            styleManager.connect('notify::dark', updatePreview),
             styleManager.connect('notify::high-contrast', updatePreview),
+            styleManager.connect('notify::accent-color', updatePreview),
         ];
 
         window.connect('close-request', () => {
@@ -532,9 +362,6 @@ export default class MojiPreferences extends ExtensionPreferences {
             }
             for (const signalId of styleSignalIds) {
                 styleManager.disconnect(signalId);
-            }
-            if (display) {
-                Gtk.StyleContext.remove_provider_for_display(display, cssProvider);
             }
             return false;
         });
