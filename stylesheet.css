@@ -1,10 +1,8 @@
 /* Started from mirx 0.2.0 (stylesheet.css); its glass look now differs from mirx on purpose. */
-/* Scoped Vidrio dark-glass styles for the Moji accent picker overlay. */
+/* Scoped Vidrio glass styles for the Moji accent picker overlay. */
 
 .moji-glass-shadow {
-    border-radius: 22px;
     background-color: rgba(3, 2, 1, 0);
-    box-shadow: 0 4px 14px 0 rgba(0, 0, 0, 0.18);
 }
 
 .moji-glass {
@@ -28,13 +26,18 @@
 .moji-picker-char {
     font-size: 24px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.84);
+    color: rgba(255, 255, 255, 0.95);
 }
 
 .moji-picker-index {
     font-size: 12px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.86);
+    color: rgba(255, 255, 255, 0.95);
+}
+
+.moji-light-glass .moji-picker-char,
+.moji-light-glass .moji-picker-index {
+    color: rgba(14, 14, 16, 0.98);
 }
 
 .moji-picker-high-contrast .moji-picker-char {
@@ -105,6 +108,10 @@
 .moji-glass.moji-selection-glass .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-char,
 .moji-glass.moji-selection-glass .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-index,
 .moji-glass.moji-selection-monochrome .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-char,
-.moji-glass.moji-selection-monochrome .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-index {
-    color: #1c1c1e;
+.moji-glass.moji-selection-monochrome .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-index,
+.moji-glass.moji-selection-gradient .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-char,
+.moji-glass.moji-selection-gradient .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-index,
+.moji-glass.moji-selection-system-accent .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-char,
+.moji-glass.moji-selection-system-accent .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-index {
+    color: #0e0e10;
 }

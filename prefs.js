@@ -14,6 +14,7 @@ import {
     MIN_PICKER_TRANSLUCENCY,
     resolvePickerButtonOpacity,
     resolvePickerScale,
+    resolvePickerShape,
     resolvePickerTranslucency,
     resolveSelectionStyle,
     snapSliderValue,
@@ -28,6 +29,8 @@ import {
 import { createPickerPreview } from './src/ui/pickerPreview.js';
 
 const SELECTION_STYLE_KEY = 'selection-style';
+const SELECTION_RING_KEY = 'selection-ring';
+const PICKER_SHAPE_KEY = 'picker-shape';
 const PICKER_SCALE_KEY = 'picker-scale';
 const PICKER_TRANSLUCENCY_KEY = 'picker-translucency';
 const PICKER_BUTTON_OPACITY_KEY = 'picker-button-opacity';
@@ -42,6 +45,11 @@ const SELECTION_OPTIONS = [
     { name: 'system-accent', label: 'System accent' },
 ];
 
+const SHAPE_OPTIONS = [
+    { name: 'capsule', label: 'Capsule' },
+    { name: 'rounded', label: 'Rounded' },
+];
+
 const SCALE_STEP = 5;
 
 function readAccentRgb(styleManager) {
@@ -54,7 +62,7 @@ function readAccentRgb(styleManager) {
     return null;
 }
 
-function createSelectionStyleRow(settings) {
+function createChoiceRow(settings, { key, title, subtitle, options, resolve }) {
     const row = new Adw.PreferencesRow({
         activatable: false,
     });
@@ -75,7 +83,7 @@ function createSelectionStyleRow(settings) {
 
     header.append(
         new Gtk.Label({
-            label: 'Selection highlight',
+            label: title,
             xalign: 0,
             css_classes: ['title'],
         }),
@@ -83,7 +91,7 @@ function createSelectionStyleRow(settings) {
 
     header.append(
         new Gtk.Label({
-            label: 'Style used to highlight the selected character',
+            label: subtitle,
             xalign: 0,
             css_classes: ['subtitle', 'dim-label'],
         }),
@@ -95,16 +103,16 @@ function createSelectionStyleRow(settings) {
         hexpand: true,
     });
 
-    for (const option of SELECTION_OPTIONS) {
+    for (const option of options) {
         toggleGroup.add(new Adw.Toggle({ label: option.label, name: option.name }));
     }
 
-    toggleGroup.active_name = resolveSelectionStyle(settings.get_string(SELECTION_STYLE_KEY));
+    toggleGroup.active_name = resolve(settings.get_string(key));
 
     toggleGroup.connect('notify::active-name', () => {
-        const nextStyle = resolveSelectionStyle(toggleGroup.active_name);
-        if (settings.get_string(SELECTION_STYLE_KEY) !== nextStyle) {
-            settings.set_string(SELECTION_STYLE_KEY, nextStyle);
+        const next = resolve(toggleGroup.active_name);
+        if (settings.get_string(key) !== next) {
+            settings.set_string(key, next);
         }
     });
 
@@ -112,10 +120,10 @@ function createSelectionStyleRow(settings) {
     container.append(toggleGroup);
     row.set_child(container);
 
-    const signalId = settings.connect(`changed::${SELECTION_STYLE_KEY}`, () => {
-        const nextStyle = resolveSelectionStyle(settings.get_string(SELECTION_STYLE_KEY));
-        if (toggleGroup.active_name !== nextStyle) {
-            toggleGroup.active_name = nextStyle;
+    const signalId = settings.connect(`changed::${key}`, () => {
+        const next = resolve(settings.get_string(key));
+        if (toggleGroup.active_name !== next) {
+            toggleGroup.active_name = next;
         }
     });
 
@@ -273,7 +281,25 @@ function createAppearancePage(settings, styleManager) {
     const appearanceGroup = new Adw.PreferencesGroup({
         title: 'Picker Appearance',
     });
-    const styleRow = createSelectionStyleRow(settings);
+    const styleRow = createChoiceRow(settings, {
+        key: SELECTION_STYLE_KEY,
+        title: 'Selection highlight',
+        subtitle: 'Style used to highlight the selected character',
+        options: SELECTION_OPTIONS,
+        resolve: resolveSelectionStyle,
+    });
+    const ringRow = new Adw.SwitchRow({
+        title: 'White ring',
+        subtitle: 'Outline around the selected character, on dark glass',
+    });
+    settings.bind(SELECTION_RING_KEY, ringRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+    const shapeRow = createChoiceRow(settings, {
+        key: PICKER_SHAPE_KEY,
+        title: 'Popup shape',
+        subtitle: 'Corners of the popup and of the selected character',
+        options: SHAPE_OPTIONS,
+        resolve: resolvePickerShape,
+    });
     const scaleRow = createSliderRow(settings, {
         key: PICKER_SCALE_KEY,
         title: 'Popup size',
@@ -286,7 +312,7 @@ function createAppearancePage(settings, styleManager) {
     const translucencyRow = createSliderRow(settings, {
         key: PICKER_TRANSLUCENCY_KEY,
         title: 'Glass translucency',
-        subtitle: 'Backdrop blur brightness of the glass surface',
+        subtitle: 'How much of the backdrop shows through the glass surface',
         min: MIN_PICKER_TRANSLUCENCY,
         max: MAX_PICKER_TRANSLUCENCY,
         defaultValue: DEFAULT_PICKER_TRANSLUCENCY,
@@ -303,16 +329,22 @@ function createAppearancePage(settings, styleManager) {
     });
 
     appearanceGroup.add(styleRow.row);
+    appearanceGroup.add(ringRow);
+    appearanceGroup.add(shapeRow.row);
     appearanceGroup.add(scaleRow.row);
     appearanceGroup.add(translucencyRow.row);
     appearanceGroup.add(buttonOpacityRow.row);
 
     const readPreviewState = () => ({
         selectionStyle: resolveSelectionStyle(settings.get_string(SELECTION_STYLE_KEY)),
+        ring: settings.get_boolean(SELECTION_RING_KEY),
+        shape: resolvePickerShape(settings.get_string(PICKER_SHAPE_KEY)),
         scale: resolvePickerScale(settings.get_int(PICKER_SCALE_KEY)),
         translucency: resolvePickerTranslucency(settings.get_int(PICKER_TRANSLUCENCY_KEY)),
         buttonOpacity: resolvePickerButtonOpacity(settings.get_int(PICKER_BUTTON_OPACITY_KEY)),
         highContrast: Boolean(styleManager.high_contrast),
+        // The real picker follows the backdrop; the preview follows the system style to stand in for it.
+        lightGlass: !styleManager.dark && !styleManager.high_contrast,
         accentRgb: readAccentRgb(styleManager),
     });
     const preview = createPickerPreview(readPreviewState());
@@ -328,10 +360,13 @@ function createAppearancePage(settings, styleManager) {
 
     const signalIds = [
         styleRow.signalId,
+        shapeRow.signalId,
         scaleRow.signalId,
         translucencyRow.signalId,
         buttonOpacityRow.signalId,
         settings.connect(`changed::${SELECTION_STYLE_KEY}`, updatePreview),
+        settings.connect(`changed::${SELECTION_RING_KEY}`, updatePreview),
+        settings.connect(`changed::${PICKER_SHAPE_KEY}`, updatePreview),
         settings.connect(`changed::${PICKER_SCALE_KEY}`, updatePreview),
         settings.connect(`changed::${PICKER_TRANSLUCENCY_KEY}`, updatePreview),
         settings.connect(`changed::${PICKER_BUTTON_OPACITY_KEY}`, updatePreview),
@@ -339,6 +374,7 @@ function createAppearancePage(settings, styleManager) {
 
     const styleSignalIds = [
         styleManager.connect('notify::high-contrast', updatePreview),
+        styleManager.connect('notify::dark', updatePreview),
         styleManager.connect('notify::accent-color', updatePreview),
     ];
 

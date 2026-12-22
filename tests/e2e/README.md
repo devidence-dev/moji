@@ -4,7 +4,7 @@ Headless GNOME Shell check for moji. Runs only on the Ubuntu test laptop (LPX1),
 
 ## What it checks
 
-Tap, rollover, hold+digit, arrows+Enter, Esc, Shift, Ctrl (no insert), a dead-key check (dead acute then `a` gives `á`, on the `us+intl` layout), terminal and password bypass (hold repeats, no picker), a popup fade check (Esc, then the picker reopens mid-fade: it must end hidden and navigable), a pill check (after hold u and right, the pill's on-screen x equals the highlighted item's x), and a control run with the extension off. The fade and pill checks read picker state through `org.gnome.Shell` Eval, so the test shell runs with `--unsafe-mode`.
+Tap, rollover, hold+digit, arrows+Enter, Esc, Shift, Ctrl (no insert), a dead-key check (dead acute then `a` gives `á`, on the `us+intl` layout), terminal and password bypass (hold repeats, no picker), a popup fade check (Esc, then the picker reopens mid-fade: it must end hidden and navigable), a pill check (after hold u and right, the pill's on-screen x equals the highlighted item's x), a glass tone check (the picker is light glass over a white page and dark glass over a dark one, with linear filtering on its blur mask so a grid does not shimmer at whole display scales), a shader check (the shell log has no GLSL compile error), and a control run with the extension off. The fade, pill and tone checks read picker state through `org.gnome.Shell` Eval, so the test shell runs with `--unsafe-mode`.
 
 ## How to run
 
@@ -13,9 +13,9 @@ Tap, rollover, hold+digit, arrows+Enter, Esc, Shift, Ctrl (no insert), a dead-ke
 3. Copy `app.py`, `driver.py`, `run.sh` to `/tmp/moji-test/`.
 4. `cd /tmp/moji-test && ./run.sh off` (control), then `./run.sh on`.
 
-Expected output of `on`: `SUMMARY 16 / 16`. The `on` run (no languages) uses the `us+intl` layout, so the apostrophe key is dead; the `off` and `on es` runs use `us`.
+Expected output of `on`: `SUMMARY 19 / 19`. The `on` run (no languages) uses the `us+intl` layout, so the apostrophe key is dead; the `off` and `on es` runs use `us`.
 
-Languages run: `./run.sh on es` sets `languages` to `['es']` and checks the Spanish accents (hold a → á, hold u → ú, hold n → ñ). Expected: `SUMMARY 3 / 3`. The setting is written with `gsettings` into the isolated keyfile backend only (`GSETTINGS_BACKEND=keyfile`, schemas from `$T/env/...`); the user's real dconf is not touched. Comma-separated values are allowed (e.g. `./run.sh on es,pt`).
+Languages run: `./run.sh on es` sets `languages` to `['es']` and checks the Spanish accents (hold a → á, hold u → ú, hold n → ñ). Expected: `SUMMARY 4 / 4`. The setting is written with `gsettings` into the isolated keyfile backend only (`GSETTINGS_BACKEND=keyfile`, schemas from `$T/env/...`); the user's real dconf is not touched. Comma-separated values are allowed (e.g. `./run.sh on es,pt`).
 
 Cleanup: `rm -rf /tmp/moji-test`
 

@@ -4,19 +4,23 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {
     SELECTION_STYLE_CLASSES,
     computePickerMetrics,
+    darkFillAlpha,
     highlightAlpha,
     resolvePickerButtonOpacity,
     resolvePickerTranslucency,
     resolveSelectionStyle,
     resolveSelectionStyleClass,
+    lightFillAlpha,
     selectedTextIsDark,
 } from '../core/appearance.js';
 import { computePickerPosition, isUsableCursorRect } from '../core/placement.js';
 import { GlassSurface, getDisplayScale } from './glassSurface.js';
-import { GLASS_HIGHLIGHT, MOJI_BLUE, MOJI_CYAN, MONO_FILL, SELECTED_BORDER_PX, WHITE_RGB } from '../core/tokens.js';
+import { DARK_FILL, LIGHT_BACKDROP_LUMINANCE, MOJI_BLUE, MOJI_CYAN, MONO_FILL, WHITE_RGB } from '../core/tokens.js';
+import { sampleBackdropLuminance } from '../platform/backdropSample.js';
 
 const PANEL_STYLE_CLASS = 'moji-glass';
 const HIGH_CONTRAST_STYLE_CLASS = 'moji-picker-high-contrast';
+const LIGHT_GLASS_STYLE_CLASS = 'moji-light-glass';
 const ITEM_STYLE_CLASS = 'moji-picker-btn';
 const SELECTED_ITEM_STYLE_CLASS = 'moji-picker-btn-selected';
 const DARK_TEXT_STYLE_CLASS = 'moji-picker-btn-dark-text';
@@ -45,10 +49,10 @@ function buildPanelStyle(metrics) {
 
 function buildItemBaseStyle(metrics) {
     // St adds the two borders to the content dimensions.
-    const width = Math.max(1, metrics.buttonWidthPx - 2 * SELECTED_BORDER_PX);
-    const height = Math.max(1, metrics.buttonHeightPx - 2 * SELECTED_BORDER_PX);
+    const width = Math.max(1, metrics.buttonWidthPx - 2 * metrics.buttonBorderPx);
+    const height = Math.max(1, metrics.buttonHeightPx - 2 * metrics.buttonBorderPx);
     return (
-        `width: ${width}px; height: ${height}px; ` +
+        `width: ${width}px; height: ${height}px; border-width: ${metrics.buttonBorderPx}px; ` +
         `border-radius: ${metrics.buttonRadiusPx}px; spacing: ${metrics.itemSpacingPx}px;`
     );
 }
@@ -67,17 +71,16 @@ function buildSystemAccentStyle(baseStyle, selectedItem, alpha) {
     return appendInlineStyle(baseStyle, `background-color: rgba(${bg.red}, ${bg.green}, ${bg.blue}, ${alpha});`);
 }
 
-function buildSelectedItemStyle(baseStyle, selectedItem, selectionStyle, alpha, highContrast) {
+function buildSelectedItemStyle(baseStyle, selectedItem, selectionStyle, alpha, highContrast, lightGlass, ring) {
     if (highContrast) {
         return baseStyle;
     }
+    // White fills disappear on light glass, so both use a flat dark one there.
+    if (lightGlass && (selectionStyle === 'glass' || selectionStyle === 'monochrome')) {
+        return appendInlineStyle(baseStyle, `background-color: rgba(${DARK_FILL}, ${lightFillAlpha(alpha)});`);
+    }
     if (selectionStyle === 'glass') {
-        return appendInlineStyle(
-            baseStyle,
-            'background-gradient-direction: vertical; ' +
-                `background-gradient-start: rgba(${WHITE_RGB}, ${alpha * GLASS_HIGHLIGHT.top}); ` +
-                `background-gradient-end: rgba(${WHITE_RGB}, ${alpha * GLASS_HIGHLIGHT.bottom});`,
-        );
+        return appendInlineStyle(baseStyle, `background-color: rgba(${WHITE_RGB}, ${darkFillAlpha(alpha, ring)});`);
     }
     if (selectionStyle === 'moji-gradient') {
         return appendInlineStyle(
@@ -138,7 +141,7 @@ function createVariantItem(variant, index, metrics) {
 }
 
 /**
- * Non-reactive GNOME Shell dark-glass accent picker overlay added as top chrome.
+ * Non-reactive GNOME Shell glass accent picker overlay added as top chrome.
  * Never grabs input and never takes keyboard focus.
  */
 export class AccentPicker {
@@ -154,11 +157,16 @@ export class AccentPicker {
     _currentSelectionStyle = null;
     _currentHighlightAlpha = null;
     _currentHighContrast = false;
+    _currentRing = false;
+    _lightGlass = false;
+    _toneRequest = 0;
 
     /**
      * @param {{
      *   getAppearanceSettings?: (() => {
      *     selectionStyle?: string | null,
+     *     ring?: boolean | null,
+     *     shape?: string | null,
      *     scale?: number | null,
      *     translucency?: number | null,
      *     buttonOpacity?: number | null,
@@ -191,11 +199,22 @@ export class AccentPicker {
         this._surface.set_opacity(0);
         this._surface.set_scale(APPEAR_START_SCALE, APPEAR_START_SCALE);
         this._surface.show();
-        const { x, y } = this._positionAt(cursorRect);
-        this._surface.rebuildBackdrop(x, y);
+        const area = this._positionAt(cursorRect);
+        // Still at opacity 0 here, so the sample holds only what is behind the picker.
+        const toneReady = this._matchBackdrop(area);
+        this._surface.rebuildBackdrop(area);
         // Grow from the edge nearest the cursor: bottom when above it (or no usable cursor), top when below.
-        const belowCursor = isUsableCursorRect(cursorRect) && y >= cursorRect.y;
+        const belowCursor = isUsableCursorRect(cursorRect) && area.y >= cursorRect.y;
         this._surface.set_pivot_point(0.5, belowCursor ? 0 : 1);
+        // Without the fade-in there is nothing to hide the tone change, so wait for it.
+        if (St.Settings.get().enable_animations) this._appear();
+        else
+            toneReady.then((current) => {
+                if (current) this._appear();
+            });
+    }
+
+    _appear() {
         this._surface.ease({
             opacity: 255,
             scale_x: 1,
@@ -218,11 +237,13 @@ export class AccentPicker {
     }
 
     /**
-     * Fades the picker out, then removes its blur effect and clones, and clears transient variant labels.
+     * Fades the picker out, then removes its backdrop clones, and clears transient variant labels.
      */
     hide() {
         if (this._destroyed || !this._surface || this._hiding || !this._surface.visible) return;
         this._hiding = true;
+        // An answer still on its way must not change a bar that is closing.
+        this._toneRequest++;
         this._surface.remove_all_transitions();
         this._surface.ease({
             opacity: 0,
@@ -233,7 +254,7 @@ export class AccentPicker {
     }
 
     /**
-     * Removes the blur effect, clones, shadow, and picker from Shell chrome and destroys its actor.
+     * Removes the backdrop clones, shadow, and picker from Shell chrome and destroys its actor.
      */
     destroy() {
         if (this._destroyed) return;
@@ -248,6 +269,8 @@ export class AccentPicker {
         if (!this._surface) return;
         this._surface.remove_all_transitions();
         this._surface.clearBackdrop();
+        // Runs the relayout still queued for the surface; left queued, Clutter would run it on the destroyed actor.
+        this._surface.get_allocation_box();
         Main.layoutManager.removeChrome(this._surface);
         this._surface.destroy();
         this._surface = null;
@@ -314,10 +337,11 @@ export class AccentPicker {
 
     _applyAppearance() {
         const highContrast = isHighContrast();
-        const { selectionStyle, scale, translucency, buttonOpacity } = this._getAppearanceSettings?.() ?? {};
+        const { selectionStyle, ring, shape, scale, translucency, buttonOpacity } =
+            this._getAppearanceSettings?.() ?? {};
         const resolvedSelectionStyle = resolveSelectionStyle(selectionStyle);
         const selectionStyleClass = resolveSelectionStyleClass(resolvedSelectionStyle);
-        const metrics = computePickerMetrics(scale);
+        const metrics = computePickerMetrics(scale, shape);
         const resolvedTranslucency = resolvePickerTranslucency(translucency);
         const resolvedButtonOpacity = resolvePickerButtonOpacity(buttonOpacity);
 
@@ -325,6 +349,7 @@ export class AccentPicker {
         this._currentSelectionStyle = resolvedSelectionStyle;
         this._currentHighlightAlpha = highlightAlpha(resolvedSelectionStyle, resolvedButtonOpacity);
         this._currentHighContrast = highContrast;
+        this._currentRing = Boolean(ring);
 
         this._panel.set_style(buildPanelStyle(metrics));
         this._row.set_style(`spacing: ${metrics.panelSpacingPx}px;`);
@@ -342,9 +367,38 @@ export class AccentPicker {
         }
         this._panel.add_style_class_name(selectionStyleClass);
 
-        this._surface.setCornerRadius(metrics.panelRadiusPx);
+        this._surface.setShape(metrics.panelRadiusPx, metrics.scale / 100);
         this._surface.setTranslucency(resolvedTranslucency);
         this._surface.setGlassEnabled(!highContrast);
+    }
+
+    // The answer arrives within the first frames of the fade-in; until then the previous tone stays.
+    // Resolves to whether this request still applies (true) or was superseded or the picker was destroyed (false).
+    async _matchBackdrop(area) {
+        const request = ++this._toneRequest;
+        if (this._currentHighContrast) {
+            this._setLightGlass(false);
+            return true;
+        }
+        let luminance = 0;
+        try {
+            luminance = await sampleBackdropLuminance(area);
+        } catch (error) {
+            console.error('Moji: could not read the backdrop, using dark glass', error);
+        }
+        if (request !== this._toneRequest || !this._surface) return false;
+        this._setLightGlass(luminance > LIGHT_BACKDROP_LUMINANCE, luminance);
+        return true;
+    }
+
+    _setLightGlass(light, luminance = 0) {
+        this._surface.setLightGlass(light, luminance);
+        if (this._lightGlass === light) return;
+        this._lightGlass = light;
+        if (light) this._panel.add_style_class_name(LIGHT_GLASS_STYLE_CLASS);
+        else this._panel.remove_style_class_name(LIGHT_GLASS_STYLE_CLASS);
+        this._stylePill();
+        this._applySelection(this._selectedIndex);
     }
 
     _rebuildItems(variants) {
@@ -364,7 +418,11 @@ export class AccentPicker {
 
     // The fill is set once per show(): the system accent reads the theme node, which needs the pill on stage.
     _stylePill() {
-        const baseStyle = buildItemBaseStyle(this._currentMetrics);
+        const border = this._currentMetrics.buttonBorderPx;
+        const ring = this._currentHighContrast || (this._currentRing && !this._lightGlass);
+        // Without the ring, padding takes the border's place: St leaves a gap under a transparent one.
+        const baseStyle =
+            buildItemBaseStyle(this._currentMetrics) + (ring ? '' : ` border-width: 0; padding: ${border}px;`);
         this._pill.set_style(
             buildSelectedItemStyle(
                 baseStyle,
@@ -372,6 +430,8 @@ export class AccentPicker {
                 this._currentSelectionStyle,
                 this._currentHighlightAlpha,
                 this._currentHighContrast,
+                this._lightGlass,
+                this._currentRing,
             ),
         );
         this._pill.set_pivot_point(0.5, 0.5);
@@ -424,7 +484,7 @@ export class AccentPicker {
             selectedItem.add_style_class_name(SELECTED_ITEM_STYLE_CLASS);
             if (
                 !this._currentHighContrast &&
-                selectedTextIsDark(this._currentSelectionStyle, this._currentHighlightAlpha)
+                selectedTextIsDark(this._currentSelectionStyle, this._currentHighlightAlpha, this._lightGlass)
             ) {
                 selectedItem.add_style_class_name(DARK_TEXT_STYLE_CLASS);
             }
@@ -444,6 +504,6 @@ export class AccentPicker {
             primaryMonitor: Main.layoutManager.primaryMonitor,
         });
         this._surface.set_position(pos.x, pos.y);
-        return pos;
+        return { x: pos.x, y: pos.y, width, height };
     }
 }

@@ -1,8 +1,17 @@
-import { CORNER_RADIUS, GLASS_HIGHLIGHT, PICKER_SIZES } from './tokens.js';
+import {
+    LIGHT_CONTRAST,
+    LIGHT_FILL_POWER,
+    MIN_FILL,
+    PICKER_SHAPES,
+    PICKER_SIZES,
+    SELECTED_BORDER_PX,
+} from './tokens.js';
 
 export const DEFAULT_SELECTION_STYLE = 'glass';
 
-export const DEFAULT_PICKER_SCALE = 100;
+export const DEFAULT_PICKER_SHAPE = 'capsule';
+
+export const DEFAULT_PICKER_SCALE = 90;
 export const MIN_PICKER_SCALE = 75;
 export const MAX_PICKER_SCALE = 150;
 
@@ -51,6 +60,16 @@ export function resolveSelectionStyle(selectionStyle) {
  */
 export function resolveSelectionStyleClass(selectionStyle) {
     return SELECTION_STYLE_CLASS_MAP.get(resolveSelectionStyle(selectionStyle));
+}
+
+/**
+ * Normalizes a picker-shape setting value, falling back to DEFAULT_PICKER_SHAPE for any invalid or missing value.
+ *
+ * @param {string | null | undefined} shape
+ * @returns {'capsule' | 'rounded'}
+ */
+export function resolvePickerShape(shape) {
+    return typeof shape === 'string' && Object.hasOwn(PICKER_SHAPES, shape) ? shape : DEFAULT_PICKER_SHAPE;
 }
 
 /**
@@ -118,14 +137,35 @@ export function resolvePickerButtonOpacity(opacity) {
 }
 
 /**
- * Maps picker-translucency (0..100, default 80) to Shell.BlurEffect brightness.
- * At the default 80, brightness is 0.8; 100 leaves the backdrop undimmed (the shader caps bright ones).
+ * Maps picker-translucency (0..100, default 80) to the brightness of the backdrop on dark glass, applied by the glass shader.
+ * At the default 80, brightness is 0.8; 100 leaves the backdrop undimmed (the shader still keeps it faint).
  *
  * @param {number | null | undefined} [translucency]
  * @returns {number}
  */
 export function glassBrightness(translucency = DEFAULT_PICKER_TRANSLUCENCY) {
     return GLASS_REFERENCE_BRIGHTNESS * (resolvePickerTranslucency(translucency) / REFERENCE_TRANSLUCENCY);
+}
+
+/**
+ * White veil (share of white) of the light glass for a picker-translucency value: 0 is solid white.
+ *
+ * @param {number | null | undefined} [translucency]
+ * @returns {number}
+ */
+export function lightGlassVeil(translucency = DEFAULT_PICKER_TRANSLUCENCY) {
+    return 1 - resolvePickerTranslucency(translucency) / 200;
+}
+
+/**
+ * How strongly brightness shows through light glass, from the mean luminance behind the picker: least over a white page.
+ *
+ * @param {number} luminance 0..1
+ * @returns {number}
+ */
+export function lightGlassContrast(luminance) {
+    const white = Math.min(1, Math.max(0, (luminance - 0.65) / 0.2));
+    return LIGHT_CONTRAST.colour + (LIGHT_CONTRAST.white - LIGHT_CONTRAST.colour) * white;
 }
 
 // Highlight alpha at button opacity 0 and at 28, per style. 100 is always solid.
@@ -159,22 +199,49 @@ export function needsDarkSelectedText(fillAlpha) {
 }
 
 /**
- * Whether the selected letter needs dark text. Only the white-fill styles can; glass uses the top of its gradient, where the letter sits.
+ * Alpha of the flat dark fill that glass and monochrome use on light glass.
+ *
+ * @param {number} alpha highlightAlpha() result for the style
+ * @returns {number}
+ */
+export function lightFillAlpha(alpha) {
+    return Math.max(alpha ** LIGHT_FILL_POWER, MIN_FILL);
+}
+
+/**
+ * Alpha of the glass style's fill on dark glass: with the ring it is left alone, without it the fill keeps MIN_FILL.
+ *
+ * @param {number} alpha highlightAlpha() result for the style
+ * @param {boolean} ring whether the selection ring is drawn
+ * @returns {number}
+ */
+export function darkFillAlpha(alpha, ring) {
+    return ring ? alpha : Math.max(alpha, MIN_FILL);
+}
+
+/**
+ * Whether the selected letter needs dark text. On dark glass only the white-fill styles can.
+ * On light glass the text starts dark and turns light once the fill is strong enough; moji-gradient never does.
  *
  * @param {string | null | undefined} selectionStyle
  * @param {number} alpha highlightAlpha() result for the style
+ * @param {boolean} [lightGlass]
  * @returns {boolean}
  */
-export function selectedTextIsDark(selectionStyle, alpha) {
-    if (selectionStyle === 'glass') return needsDarkSelectedText(alpha * GLASS_HIGHLIGHT.top);
-    if (selectionStyle === 'monochrome') return needsDarkSelectedText(alpha);
-    return false;
+export function selectedTextIsDark(selectionStyle, alpha, lightGlass = false) {
+    if (lightGlass) {
+        if (selectionStyle === 'moji-gradient') return true;
+        // The light fill reads lighter than its alpha, so white letters only work above 0.65.
+        return alpha <= (selectionStyle === 'system-accent' ? 0.95 : 0.65);
+    }
+    return (selectionStyle === 'glass' || selectionStyle === 'monochrome') && needsDarkSelectedText(alpha);
 }
 
 /**
  * Computes scaled pixel dimensions and font sizes for the glass popup picker.
  *
  * @param {number | null | undefined} scale
+ * @param {string | null | undefined} [shape]
  * @returns {{
  *   scale: number,
  *   panelPaddingVPx: number,
@@ -184,24 +251,27 @@ export function selectedTextIsDark(selectionStyle, alpha) {
  *   buttonWidthPx: number,
  *   buttonHeightPx: number,
  *   buttonRadiusPx: number,
+ *   buttonBorderPx: number,
  *   itemSpacingPx: number,
  *   charFontSizePx: number,
  *   indexFontSizePx: number,
  * }}
  */
-export function computePickerMetrics(scale) {
+export function computePickerMetrics(scale, shape) {
+    const { panelRadius, buttonRadius, paddingH } = PICKER_SHAPES[resolvePickerShape(shape)];
     const resolvedScale = resolvePickerScale(scale);
     const factor = resolvedScale / 100;
 
     return {
         scale: resolvedScale,
         panelPaddingVPx: Math.round(PICKER_SIZES.paddingV * factor),
-        panelPaddingHPx: Math.round(PICKER_SIZES.paddingH * factor),
+        panelPaddingHPx: Math.round(paddingH * factor),
         panelSpacingPx: Math.round(PICKER_SIZES.spacing * factor),
-        panelRadiusPx: Math.round(CORNER_RADIUS * factor),
+        panelRadiusPx: Math.round(panelRadius * factor),
         buttonWidthPx: Math.round(PICKER_SIZES.buttonWidth * factor),
         buttonHeightPx: Math.round(PICKER_SIZES.buttonHeight * factor),
-        buttonRadiusPx: Math.round(PICKER_SIZES.buttonRadius * factor),
+        buttonRadiusPx: Math.round(buttonRadius * factor),
+        buttonBorderPx: Math.round(SELECTED_BORDER_PX * factor),
         itemSpacingPx: Math.round(PICKER_SIZES.itemSpacing * factor),
         charFontSizePx: Math.round(PICKER_SIZES.charFontPx * factor * 10) / 10,
         indexFontSizePx: Math.round(PICKER_SIZES.indexFontPx * factor * 10) / 10,

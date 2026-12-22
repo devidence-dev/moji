@@ -27,9 +27,10 @@ Targets **GNOME Shell 50 on Wayland**, tested on Ubuntu 26.04 LTS (GNOME Shell 5
 - 🍎 **macOS-style variants** for vowels, consonants and punctuation, upper and lower case, most common first, at most 9 per key.
 - 🌍 **Language priority**: choose Spanish, French, German, Portuguese, Italian or Catalan and their accents come first (`a` then `1` gives `á` in Spanish). With none chosen, Moji follows your system language.
 - 🔢 **Pick fast**: number keys `1`–`9`, or `Left`/`Right` and `Enter`/`Space`. `Esc` types the plain character.
-- 🪟 **Glass popup** (Vidrio look, started from [mirx](https://github.com/devidence-dev/mirx) and now lighter on purpose): blurred glass with a capped, lifted backdrop, a rounded mask, white edge light on the top and bottom and a dark line on the sides (over dark and medium backgrounds; over bright ones there are none), soft shadow, and rounded vertical variant buttons. High contrast switches to an opaque surface with a solid border. It never takes focus.
+- 🌗 **Adapts to what is behind it**: dark glass with white letters over dark content, white glass with dark letters over light content.
+- 🪟 **Glass popup** (Vidrio look, started from [mirx](https://github.com/devidence-dev/mirx) and now different on purpose): glass that shows the content behind it and mirrors it in a thin band along the edges, dim enough to keep the letters readable, with a thin rim, soft shadow, and rounded vertical variant buttons. High contrast switches to an opaque surface with a solid border. It never takes focus.
 - ✨ **Short animations**: the popup fades and grows in (180 ms) and fades out (120 ms), and a glass pill slides and stretches to the selected variant over 280 ms. GNOME's animation setting turns them off; typing is never delayed.
-- 🎛️ **Preferences** with a live Cairo preview: General (hold delay, top-bar icon switch), Appearance (highlight style, popup size, glass translucency, button highlight), Languages.
+- 🎛️ **Preferences** with a live Cairo preview: General (hold delay, top-bar icon switch), Appearance (highlight style, white ring, popup shape and size, glass translucency, button highlight), Languages.
 - 🔒 **Safe by default**: it ignores password fields, fields marked sensitive, terminals, the lock screen and non-`xkb` input sources.
 - 🧹 **Clean**: no network, no history, no typed text stored. Disabling the extension restores normal typing.
 
@@ -92,15 +93,17 @@ Examples: `a` gives `à á â ä æ ã å ā`, `n` gives `ñ ń`, `s` gives `ß 
 
 Choose **Preferences** from the top bar icon menu, or run `gnome-extensions prefs moji@devidence.dev`. Pages are ordered **General**, **Appearance** (with a live preview), and **Languages**.
 
-| Page       | Setting              | Default       | Notes                                                   |
-| ---------- | -------------------- | ------------- | ------------------------------------------------------- |
-| General    | Hold delay           | 500 ms        | 200–1000 ms; key hold time before the picker opens      |
-| General    | Show icon in top bar | On            | Show or hide the top-bar icon                           |
-| Appearance | Selection highlight  | Glass         | Glass, Moji gradient, Monochrome or System accent       |
-| Appearance | Popup size           | 100%          | 75–150%; scales the buttons, spacing and corner radius  |
-| Appearance | Glass translucency   | 80%           | 0–100%; blur brightness (`0.8 × value / 80`)            |
-| Appearance | Button highlight     | 15%           | 0–100%; strength of the selected highlight, all styles  |
-| Languages  | Languages            | System locale | Español, Français, Deutsch, Português, Italiano, Català |
+| Page       | Setting              | Default       | Notes                                                                                                    |
+| ---------- | -------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
+| General    | Hold delay           | 500 ms        | 200–1000 ms; key hold time before the picker opens                                                       |
+| General    | Show icon in top bar | On            | Show or hide the top-bar icon                                                                            |
+| Appearance | Selection highlight  | Glass         | Glass, Moji gradient, Monochrome or System accent                                                        |
+| Appearance | White ring           | Off           | Outline around the selected character on dark glass                                                      |
+| Appearance | Popup shape          | Capsule       | Capsule (fully round ends) or Rounded                                                                    |
+| Appearance | Popup size           | 90%           | 75–150%; scales the buttons, spacing and corner radius                                                   |
+| Appearance | Glass translucency   | 80%           | 0–100%; dark glass: brightness (`0.8 × value / 80`); light glass: thins the white veil, 0 is solid white |
+| Appearance | Button highlight     | 15%           | 0–100%; strength of the selected highlight, all styles                                                   |
+| Languages  | Languages            | System locale | Español, Français, Deutsch, Português, Italiano, Català                                                  |
 
 `Button highlight` at `28` shows each style at its designed strength; `0` is faint and `100` solid. High contrast ignores `Glass translucency` and `Button highlight` and renders an opaque `#111111` bar with a `2px` white border.
 
@@ -108,9 +111,9 @@ When several languages use the same key, the one higher in the list comes first.
 
 ## ⚠️ Known limits
 
-- **Always dark glass**: the picker uses its own lighter Vidrio glass look, started from mirx's, regardless of whether the system uses light or dark mode. There is no light style.
-- **Live blur backdrop**: blur uses per-actor `Clutter.Clone` copies of visible `global.window_group` descendants behind a padding-corrected `RoundedMask` shader (the verified spike variant). The clone list is built when the picker opens, so windows created, restacked, shown or hidden while it stays open are not reflected until the next open. `top_window_group` (menus, popups) is not included in the blur.
-- **Preview approximation**: the Preferences preview is rendered with Cairo in the GTK4 process and cannot blur the desktop; it approximates the glass surface over a synthetic wallpaper.
+- **Glass tone is chosen on open**: Moji averages the brightness of the pixels behind the popup when it opens (in memory only, never stored) and picks light or dark glass, whatever the system style. If the content changes while the popup is open, the tone stays until the next open.
+- **Live blur backdrop**: blur uses per-actor `Clutter.Clone` copies of visible `global.window_group` descendants behind a padding-corrected `RoundedMask` shader (the verified spike variant). The clone list is built when the picker opens, so windows created, restacked, shown, hidden or moved under it while it stays open are not reflected until the next open. `top_window_group` (menus, popups) is not included in the blur.
+- **Preview approximation**: the Preferences preview is rendered with Cairo in the GTK4 process and cannot blur the desktop; it approximates the glass surface over a synthetic wallpaper, with light glass in the light system style and dark glass in the dark one.
 - **Terminals**: fields with the terminal content purpose are bypassed, because terminals do not mark password prompts (for example `sudo`) and the picker would reveal the held letter.
 - **Applications without Wayland text-input support**: XWayland applications, Electron apps running without Wayland IME/text-input enabled, and games or raw-keyboard apps do not route keystrokes through the Shell input method. They keep normal typing without the picker.
 - **Auto-repeat**: in supported fields, holding any key listed above opens the picker instead of repeating the key. Other keys keep normal auto-repeat.
@@ -152,7 +155,7 @@ Every push and pull request is validated by CI, using the reusable `ci-gnome-ext
 
 ## Part of the devidence suite
 
-Moji started from the dark-glass "Vidrio" look of [mirx](https://github.com/devidence-dev/mirx), and shares its OpenSpec workflow; its glass is now lighter on purpose, so the two no longer match exactly. mirx is a GNOME Shell screenshot and annotation extension. Both extensions are packaged independently and use separate GType prefixes so they can run side by side in the same `gnome-shell` process.
+Moji started from the dark-glass "Vidrio" look of [mirx](https://github.com/devidence-dev/mirx), and shares its OpenSpec workflow; its glass now differs on purpose, so the two no longer match exactly. mirx is a GNOME Shell screenshot and annotation extension. Both extensions are packaged independently and use separate GType prefixes so they can run side by side in the same `gnome-shell` process.
 
 ## 📜 License
 

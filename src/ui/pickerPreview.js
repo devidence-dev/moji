@@ -3,26 +3,33 @@ import Cairo from 'cairo';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
-import { computePickerMetrics, glassBrightness, highlightAlpha, selectedTextIsDark } from '../core/appearance.js';
 import {
+    computePickerMetrics,
+    darkFillAlpha,
+    glassBrightness,
+    highlightAlpha,
+    lightFillAlpha,
+    lightGlassVeil,
+    selectedTextIsDark,
+} from '../core/appearance.js';
+import {
+    CHAR_ALPHA,
+    DARK_FILL,
     DARK_TEXT,
     FALLBACK_ACCENT,
-    GLASS_CAP,
-    GLASS_EDGE_END,
-    GLASS_EDGE_GAIN,
-    GLASS_HIGHLIGHT,
+    GLASS_GAIN,
     GLASS_LIFT,
-    GLASS_SIDE_SHADE,
+    GLASS_RIM,
     HC_DARK,
     HC_PREVIEW_BG,
     INDEX_ALPHA,
     INDEX_HC_ALPHA,
     INDEX_SELECTED_ALPHA,
+    LIGHT_RIM,
     MOJI_BLUE,
     MOJI_CYAN,
     MONO_FILL,
     SELECTED_BORDER_ALPHA,
-    SELECTED_BORDER_PX,
     WHITE_RGB,
 } from '../core/tokens.js';
 
@@ -58,8 +65,8 @@ function strokeRounded(cr, x, y, w, h, radius, color, lineWidth = 1) {
 }
 
 // Synthetic wallpaper matching mirx's preview. Smooth colour transitions give
-// a sense of the dark glass surface without requiring desktop access.
-function drawBackdrop(cr, width, height) {
+// a sense of the glass surface without requiring desktop access. Light glass gets a brighter version.
+function drawBackdrop(cr, width, height, light) {
     const gradient = new Cairo.LinearGradient(0, height, width, 0);
     gradient.addColorStopRGBA(0, 0.09, 0.18, 0.35, 1);
     gradient.addColorStopRGBA(0.42, 0.15, 0.56, 0.7, 1);
@@ -75,6 +82,11 @@ function drawBackdrop(cr, width, height) {
     cr.setSource(glow);
     cr.rectangle(0, 0, width, height);
     cr.fill();
+
+    if (light) {
+        cr.setSourceRGBA(1, 1, 1, 0.6);
+        cr.paint();
+    }
 }
 
 function drawText(cr, label, cx, cy, fontPx, color) {
@@ -93,12 +105,7 @@ function drawGlassSelectedButton(cr, x, y, w, h, r, state, alpha) {
         strokeRounded(cr, x, y, w, h, r, WHITE);
         return { charColor: rgba(HC_DARK), indexColor: rgba(HC_DARK) };
     }
-    const fill = new Cairo.LinearGradient(x, y, x, y + h);
-    fill.addColorStopRGBA(0, ...rgba(WHITE_RGB, alpha * GLASS_HIGHLIGHT.top));
-    fill.addColorStopRGBA(1, ...rgba(WHITE_RGB, alpha * GLASS_HIGHLIGHT.bottom));
-    rounded(cr, x, y, w, h, r);
-    cr.setSource(fill);
-    cr.fill();
+    fillRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, darkFillAlpha(alpha, state.ring)));
     if (selectedTextIsDark('glass', alpha)) {
         return { charColor: rgba(DARK_TEXT), indexColor: rgba(DARK_TEXT) };
     }
@@ -115,92 +122,84 @@ function drawMonochromeSelectedButton(cr, x, y, w, h, r, highContrast, alpha) {
     return { charColor: text, indexColor: text };
 }
 
+// On light glass the letter follows the fill: dark while the fill is weak, white once it is strong.
+function lightSelectedColors(selectionStyle, alpha) {
+    const text = selectedTextIsDark(selectionStyle, alpha, true) ? rgba(DARK_TEXT) : WHITE;
+    return { charColor: text, indexColor: text };
+}
+
+function drawGradientSelectedButton(cr, x, y, w, h, r, state, alpha) {
+    const strength = state.highContrast ? 1 : alpha;
+    const grad = new Cairo.LinearGradient(x, y + h / 2, x + w, y + h / 2);
+    grad.addColorStopRGBA(0, ...rgba(MOJI_CYAN, strength));
+    grad.addColorStopRGBA(1, ...rgba(MOJI_BLUE, strength));
+    rounded(cr, x, y, w, h, r);
+    cr.setSource(grad);
+    cr.fill();
+    if (state.highContrast) strokeRounded(cr, x, y, w, h, r, WHITE);
+    if (state.lightGlass) return lightSelectedColors('moji-gradient', alpha);
+    return { charColor: WHITE, indexColor: rgba(WHITE_RGB, INDEX_SELECTED_ALPHA) };
+}
+
+function drawAccentSelectedButton(cr, x, y, w, h, r, state, alpha) {
+    const [ar, ag, ab] = state.accentRgb ?? rgba(FALLBACK_ACCENT);
+    fillRounded(cr, x, y, w, h, r, [ar, ag, ab, state.highContrast ? 1 : alpha]);
+    if (state.lightGlass) return lightSelectedColors('system-accent', alpha);
+    return { charColor: WHITE, indexColor: rgba(WHITE_RGB, INDEX_SELECTED_ALPHA) };
+}
+
 function drawSelectedButton(cr, x, y, w, h, r, state) {
-    const { selectionStyle, highContrast, accentRgb } = state;
+    const { selectionStyle, highContrast, lightGlass } = state;
     const alpha = highlightAlpha(selectionStyle, state.buttonOpacity);
-
-    if (selectionStyle === 'moji-gradient') {
-        const strength = highContrast ? 1 : alpha;
-        const grad = new Cairo.LinearGradient(x, y + h / 2, x + w, y + h / 2);
-        grad.addColorStopRGBA(0, ...rgba(MOJI_CYAN, strength));
-        grad.addColorStopRGBA(1, ...rgba(MOJI_BLUE, strength));
-        rounded(cr, x, y, w, h, r);
-        cr.setSource(grad);
-        cr.fill();
-        if (highContrast) strokeRounded(cr, x, y, w, h, r, WHITE);
-        return { charColor: WHITE, indexColor: rgba(WHITE_RGB, INDEX_SELECTED_ALPHA) };
+    if (lightGlass && (selectionStyle === 'glass' || selectionStyle === 'monochrome')) {
+        fillRounded(cr, x, y, w, h, r, rgba(DARK_FILL, lightFillAlpha(alpha)));
+        return lightSelectedColors(selectionStyle, alpha);
     }
-
-    if (selectionStyle === 'monochrome') {
-        return drawMonochromeSelectedButton(cr, x, y, w, h, r, highContrast, alpha);
-    }
-
-    if (selectionStyle === 'system-accent') {
-        const [ar, ag, ab] = accentRgb ?? rgba(FALLBACK_ACCENT);
-        fillRounded(cr, x, y, w, h, r, [ar, ag, ab, highContrast ? 1 : alpha]);
-        return { charColor: WHITE, indexColor: rgba(WHITE_RGB, INDEX_SELECTED_ALPHA) };
-    }
-
+    if (selectionStyle === 'moji-gradient') return drawGradientSelectedButton(cr, x, y, w, h, r, state, alpha);
+    if (selectionStyle === 'monochrome') return drawMonochromeSelectedButton(cr, x, y, w, h, r, highContrast, alpha);
+    if (selectionStyle === 'system-accent') return drawAccentSelectedButton(cr, x, y, w, h, r, state, alpha);
     return drawGlassSelectedButton(cr, x, y, w, h, r, state, alpha);
 }
 
-// Vertical gradient mirrored top/bottom; stops are [distance from the edge in px, alpha].
-function setMirroredGradient(cr, x, y, height, color, stops) {
-    const gradient = new Cairo.LinearGradient(x, y, x, y + height);
-    for (const [offset, alpha] of stops) {
-        gradient.addColorStopRGBA(offset / height, ...rgba(color, alpha));
-        gradient.addColorStopRGBA(1 - offset / height, ...rgba(color, alpha));
-    }
-    cr.setSource(gradient);
+// Same as the shader's light glass: a white veil and a bright rim.
+function drawLightGlass(cr, x, y, w, h, r, translucency) {
+    cr.setSourceRGBA(...rgba(WHITE_RGB, lightGlassVeil(translucency)));
+    cr.paint();
+    strokeRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, LIGHT_RIM.max * Math.SQRT1_2));
 }
 
-// Shader edge gain: min(1, GAIN * luminance) of the lifted glass, with the luminance scaled by GLASS_CAP * brightness.
-const edgeGain = (translucency) =>
-    Math.min(1, GLASS_EDGE_GAIN * (GLASS_LIFT + (1 - GLASS_LIFT) * GLASS_CAP * glassBrightness(translucency)));
-
-// Horizontal alpha mask: the white light is GLASS_EDGE_END * k at the ends, rising to k by 1.5 radii in.
-// It drops to zero on the right, where the preview backdrop is bright.
-function edgeEndMask(x, w, r, k) {
-    const a = 0.5 * r;
-    const b = 1.5 * r;
-    const gradient = new Cairo.LinearGradient(x, 0, x + w, 0);
-    const stops = [
-        [0, k * GLASS_EDGE_END],
-        [a, k * GLASS_EDGE_END],
-        [b, k],
-        [w - b, 0],
-    ];
-    for (const [dist, alpha] of stops) {
-        gradient.addColorStopRGBA(dist / w, 1, 1, 1, alpha);
-    }
-    return gradient;
+// Same as the shader's dark glass: a faint backdrop over a near-black body. The preview's rim is even,
+// averaging the shader's diagonal light.
+function drawDarkGlass(cr, x, y, w, h, r, translucency) {
+    cr.setSourceRGBA(0, 0, 0, 1 - GLASS_GAIN * glassBrightness(translucency));
+    cr.paint();
+    cr.setSourceRGBA(...rgba(WHITE_RGB, GLASS_LIFT));
+    cr.paint();
+    strokeRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, GLASS_RIM * Math.SQRT1_2));
 }
 
-// Same edge as the Shell shader: white on top and bottom, dark at the sides, blending along the corners.
-function drawGlassEdge(cr, x, y, w, h, r, lightMask) {
-    const strokeEdge = (color, stops) => {
-        setMirroredGradient(cr, x, y, h, color, stops);
-        rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r - 0.5);
-        cr.setLineWidth(1);
-        cr.stroke();
+function unselectedColors({ highContrast, lightGlass }) {
+    if (lightGlass) return { charColor: rgba(DARK_TEXT, 0.98), indexColor: rgba(DARK_TEXT, 0.98) };
+    return {
+        charColor: rgba(WHITE_RGB, highContrast ? 1 : CHAR_ALPHA),
+        indexColor: rgba(WHITE_RGB, highContrast ? INDEX_HC_ALPHA : INDEX_ALPHA),
     };
-    const dark = [0, 0.75, 1].map((k, i) => [(i * r) / 2, k * GLASS_SIDE_SHADE]);
-    const light = [1, 0.25, 0].map((k, i) => [(i * r) / 2, k]);
-    const darkMask = new Cairo.LinearGradient(x, 0, x + w, 0);
-    darkMask.addColorStopRGBA(0, 0, 0, 0, 1);
-    darkMask.addColorStopRGBA(1, 0, 0, 0, 0);
-    cr.pushGroup();
-    strokeEdge([0, 0, 0], dark);
-    cr.popGroupToSource();
-    cr.mask(darkMask);
-    cr.pushGroup();
-    strokeEdge(WHITE_RGB, light);
-    cr.popGroupToSource();
-    cr.mask(lightMask);
+}
+
+// Soft concentric shadow approximating St's box-shadow (glassSurface.js _styleShadow), scaled with the popup:
+// 0 3px 16px rgba(0,0,0,0.12) on light glass, 0 4px 14px rgba(0,0,0,0.18) on dark glass. 12 rings.
+function drawShadow(cr, x, y, w, h, r, scale, lightGlass) {
+    const unit = scale / 100;
+    const shadowY = (lightGlass ? 3 : 4) * unit;
+    const shadowAlpha = lightGlass ? 0.0053 : 0.008;
+    for (let ring = 12; ring > 0; ring -= 1) {
+        const d = ring * unit;
+        fillRounded(cr, x - d, y + shadowY - d, w + 2 * d, h + 2 * d, r + d, [0, 0, 0, shadowAlpha]);
+    }
 }
 
 function drawPill(cr, width, height, state) {
-    const metrics = computePickerMetrics(state.scale);
+    const metrics = computePickerMetrics(state.scale, state.shape);
     const count = SAMPLE_VARIANTS.length;
     const pillWidth =
         2 * metrics.panelPaddingHPx + count * metrics.buttonWidthPx + (count - 1) * metrics.panelSpacingPx;
@@ -213,34 +212,16 @@ function drawPill(cr, width, height, state) {
         fillRounded(cr, x, y, pillWidth, pillHeight, r, rgba(HC_DARK));
         strokeRounded(cr, x, y, pillWidth, pillHeight, r, WHITE, 2);
     } else {
-        // Soft concentric shadow approximating St's box-shadow: 0 4px 14px rgba(0,0,0,0.18).
-        for (let d = 12; d > 0; d -= 1) {
-            fillRounded(cr, x - d, y + 4 - d, pillWidth + 2 * d, pillHeight + 2 * d, r + d, [0, 0, 0, 0.008]);
-        }
+        drawShadow(cr, x, y, pillWidth, pillHeight, r, metrics.scale, state.lightGlass);
         cr.save();
         rounded(cr, x, y, pillWidth, pillHeight, r);
         cr.clip();
-        drawBackdrop(cr, width, height);
-        // The preview scales its bright backdrop by GLASS_CAP * brightness (the shader caps instead), so translucency still changes it above 55%.
-        cr.setSourceRGBA(0, 0, 0, 1 - GLASS_CAP * glassBrightness(state.translucency));
-        cr.paint();
-        cr.setSourceRGBA(...rgba(WHITE_RGB, GLASS_LIFT));
-        cr.paint();
-        const lightMask = edgeEndMask(x, pillWidth, r, edgeGain(state.translucency));
-        cr.pushGroup();
-        setMirroredGradient(cr, x, y, pillHeight, WHITE_RGB, [
-            [0, 0.35],
-            [4, 0.17],
-            [10, 0],
-        ]);
-        cr.paint();
-        cr.popGroupToSource();
-        cr.mask(lightMask);
+        drawBackdrop(cr, width, height, state.lightGlass);
+        const drawGlass = state.lightGlass ? drawLightGlass : drawDarkGlass;
+        drawGlass(cr, x, y, pillWidth, pillHeight, r, state.translucency);
         cr.restore();
-        drawGlassEdge(cr, x, y, pillWidth, pillHeight, r, lightMask);
     }
 
-    const unselectedIndexColor = rgba(WHITE_RGB, state.highContrast ? INDEX_HC_ALPHA : INDEX_ALPHA);
     let btnX = x + metrics.panelPaddingHPx;
     const btnY = y + metrics.panelPaddingVPx;
 
@@ -256,8 +237,8 @@ function drawPill(cr, width, height, state) {
                   metrics.buttonRadiusPx,
                   state,
               )
-            : { charColor: rgba(WHITE_RGB, state.highContrast ? 1 : 0.84), indexColor: unselectedIndexColor };
-        if (selected && !state.highContrast) {
+            : unselectedColors(state);
+        if (selected && state.ring && !state.highContrast && !state.lightGlass) {
             const ring = rgba(WHITE_RGB, SELECTED_BORDER_ALPHA);
             const radius = metrics.buttonRadiusPx;
             strokeRounded(
@@ -268,7 +249,7 @@ function drawPill(cr, width, height, state) {
                 metrics.buttonHeightPx,
                 radius,
                 ring,
-                SELECTED_BORDER_PX,
+                metrics.buttonBorderPx,
             );
         }
         const cx = btnX + metrics.buttonWidthPx / 2;
@@ -290,7 +271,7 @@ function drawPreview(cr, width, height, state) {
         cr.fill();
         strokeRounded(cr, 0, 0, width, height, 12, WHITE, 1);
     } else {
-        drawBackdrop(cr, width, height);
+        drawBackdrop(cr, width, height, state.lightGlass);
     }
     drawPill(cr, width, height, state);
     cr.restore();

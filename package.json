@@ -10,7 +10,6 @@
     "pack": "node scripts/pack.js",
     "lint": "biome ci .",
     "format": "biome format --write . && biome lint --write .",
-    "glsl": "node -e \"console.log('No custom GLSL shaders to validate.')\"",
     "coverage": "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info --test-reporter=spec --test-reporter-destination=stdout"
   },
   "devDependencies": {

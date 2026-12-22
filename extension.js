@@ -43,6 +43,8 @@ export default class MojiExtension extends Extension {
                 picker: new AccentPicker({
                     getAppearanceSettings: () => ({
                         selectionStyle: this._settings?.get_string('selection-style'),
+                        ring: this._settings?.get_boolean('selection-ring'),
+                        shape: this._settings?.get_string('picker-shape'),
                         scale: this._settings?.get_int('picker-scale'),
                         translucency: this._settings?.get_int('picker-translucency'),
                         buttonOpacity: this._settings?.get_int('picker-button-opacity'),

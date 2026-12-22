@@ -91,6 +91,13 @@ try:
         tap('esc')
         print('pill x at open', opened, 'after right', moved, flush=True)
         popup['pill_ok'] = bool(opened and moved) and opened['pill'] == opened['items'][0] and moved['pill'] == moved['items'][1]
+    def t_glass_tone():
+        # Reads the picker's tone (true = light glass) after the backdrop sample has landed.
+        k('u', True); time.sleep(0.9); k('u', False); time.sleep(0.3)
+        popup['light_glass'] = shell_eval("(() => { " + PICKER + " return s ? s._lightGlass : 'none'; })()")
+        # Without linear filtering a grid shows over the blur at whole display scales.
+        popup['smooth'] = shell_eval("(() => { " + PICKER + " const f = s?._mask?.get_pipeline()?.get_layer_filters(0); return Array.isArray(f) && f.length === 2 && f.every(v => v === imports.gi.Cogl.PipelineFilter.LINEAR); })()")
+        tap('esc')
     def t_reopen_mid_fade():
         # Slow Shell animations so the 120 ms hide fade lasts 2.4 s; the second hold opens the picker inside that fade.
         shell_eval('imports.gi.St.Settings.get().slow_down_factor = 20')
@@ -128,8 +135,15 @@ try:
         ])
         run_app('terminal', [('terminal: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])
         run_app('password', [('password: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])
+        run_app('light', [('white page: picker is light glass', t_glass_tone, lambda g: g == 'u' and popup.get('light_glass') == 'true' and popup.get('smooth') == 'true')])
+        run_app('dark', [('dark page: picker is dark glass', t_glass_tone, lambda g: g == 'u' and popup.get('light_glass') == 'false' and popup.get('smooth') == 'true')])
     else:
         run_app('normal', [('control: hold a repeats', lambda: hold_release('a', 1.2), lambda g: len(g) > 3 and set(g) == {'a'})])
+    if EXT == 'on':
+        # A broken GLSL shader only logs an error; no test above would notice.
+        ok = 'Shader compilation failed' not in open(f'{T}/shell.log', errors='replace').read()
+        results.append(('shader', 'glass shader compiles', ok, 'no error' if ok else 'Shader compilation failed'))
+        print('PASS' if ok else 'FAIL', 'shader', 'glass shader compiles', repr(results[-1][3]), flush=True)
     print('SUMMARY', sum(1 for r in results if r[2]), '/', len(results))
 finally:
     shell.terminate()

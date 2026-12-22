@@ -16,11 +16,16 @@ import {
     MIN_PICKER_TRANSLUCENCY,
     SELECTION_STYLE_CLASSES,
     computePickerMetrics,
+    darkFillAlpha,
     glassBrightness,
     highlightAlpha,
+    lightFillAlpha,
+    lightGlassContrast,
+    lightGlassVeil,
     needsDarkSelectedText,
     resolvePickerButtonOpacity,
     resolvePickerScale,
+    resolvePickerShape,
     resolvePickerTranslucency,
     resolveSelectionStyle,
     resolveSelectionStyleClass,
@@ -188,7 +193,7 @@ test('selectedTextIsDark judges glass at the top of its gradient and only white-
 });
 
 test('computePickerMetrics scales the button and panel geometry for 75, 100, and 150', () => {
-    assert.deepEqual(computePickerMetrics(100), {
+    assert.deepEqual(computePickerMetrics(100, 'rounded'), {
         scale: 100,
         panelPaddingVPx: 6,
         panelPaddingHPx: 6,
@@ -197,12 +202,13 @@ test('computePickerMetrics scales the button and panel geometry for 75, 100, and
         buttonWidthPx: 46,
         buttonHeightPx: 60,
         buttonRadiusPx: 16,
+        buttonBorderPx: 2,
         itemSpacingPx: 0,
         charFontSizePx: 24,
         indexFontSizePx: 12,
     });
 
-    assert.deepEqual(computePickerMetrics(150), {
+    assert.deepEqual(computePickerMetrics(150, 'rounded'), {
         scale: 150,
         panelPaddingVPx: 9,
         panelPaddingHPx: 9,
@@ -211,12 +217,13 @@ test('computePickerMetrics scales the button and panel geometry for 75, 100, and
         buttonWidthPx: 69,
         buttonHeightPx: 90,
         buttonRadiusPx: 24,
+        buttonBorderPx: 3,
         itemSpacingPx: 0,
         charFontSizePx: 36,
         indexFontSizePx: 18,
     });
 
-    assert.deepEqual(computePickerMetrics(75), {
+    assert.deepEqual(computePickerMetrics(75, 'rounded'), {
         scale: 75,
         panelPaddingVPx: 5,
         panelPaddingHPx: 5,
@@ -225,6 +232,7 @@ test('computePickerMetrics scales the button and panel geometry for 75, 100, and
         buttonWidthPx: 35,
         buttonHeightPx: 45,
         buttonRadiusPx: 12,
+        buttonBorderPx: 2,
         itemSpacingPx: 0,
         charFontSizePx: 18,
         indexFontSizePx: 9,
@@ -232,8 +240,8 @@ test('computePickerMetrics scales the button and panel geometry for 75, 100, and
 
     assert.deepEqual(computePickerMetrics(10), computePickerMetrics(75));
     assert.deepEqual(computePickerMetrics(250), computePickerMetrics(150));
-    assert.deepEqual(computePickerMetrics(Number.NaN), computePickerMetrics(100));
-    assert.deepEqual(computePickerMetrics(undefined), computePickerMetrics(100));
+    assert.deepEqual(computePickerMetrics(Number.NaN), computePickerMetrics(DEFAULT_PICKER_SCALE));
+    assert.deepEqual(computePickerMetrics(undefined), computePickerMetrics(DEFAULT_PICKER_SCALE));
 });
 
 test('snapSliderValue pulls values near the default onto it and otherwise rounds to the step', () => {
@@ -251,4 +259,68 @@ test('no Mirx GType names exist in src/ or prefs.js', () => {
         const content = readFileSync(file, 'utf8');
         assert.equal(content.includes("GTypeName: 'Mirx"), false, `${file} contains a Mirx GTypeName`);
     }
+});
+
+test('lightGlassVeil is solid white at translucency 0 and never thinner than half', () => {
+    assert.equal(lightGlassVeil(0), 1);
+    assert.equal(lightGlassVeil(), 0.6);
+    assert.equal(lightGlassVeil(100), 0.5);
+});
+
+test('on light glass the selected text starts dark and turns light over a strong fill', () => {
+    for (const style of ['glass', 'moji-gradient', 'system-accent']) {
+        assert.equal(selectedTextIsDark(style, highlightAlpha(style), true), true, style);
+    }
+    for (const opacity of [29, 60]) {
+        for (const style of ['moji-gradient', 'system-accent']) {
+            assert.equal(selectedTextIsDark(style, highlightAlpha(style, opacity), true), true, `${style} ${opacity}`);
+        }
+    }
+    assert.equal(selectedTextIsDark('moji-gradient', highlightAlpha('moji-gradient', 100), true), true);
+    assert.equal(selectedTextIsDark('system-accent', highlightAlpha('system-accent', 100), true), false);
+    assert.equal(selectedTextIsDark('glass', highlightAlpha('glass', 100), true), false);
+    assert.equal(selectedTextIsDark('glass', highlightAlpha('glass', 60), true), true);
+    assert.equal(selectedTextIsDark('glass', highlightAlpha('glass', 70), true), false);
+    assert.equal(selectedTextIsDark('monochrome', highlightAlpha('monochrome'), true), true);
+    assert.equal(selectedTextIsDark('monochrome', highlightAlpha('monochrome', 20), true), false);
+    assert.equal(selectedTextIsDark('monochrome', highlightAlpha('monochrome', 0), true), true);
+});
+
+test('lightFillAlpha is 0.08 at 0, 1 at 1, and about 0.103 at 0.15', () => {
+    assert.equal(lightFillAlpha(0), 0.08);
+    assert.equal(lightFillAlpha(1), 1);
+    assert.ok(Math.abs(lightFillAlpha(0.15) - 0.103) < 0.001);
+});
+
+test('darkFillAlpha keeps the minimum fill only when the selection ring is off', () => {
+    assert.equal(darkFillAlpha(0, true), 0);
+    assert.equal(darkFillAlpha(0, false), 0.08);
+    assert.equal(darkFillAlpha(0.15, false), 0.15);
+});
+
+test('lightGlassContrast is weakest over a white page and full over colours', () => {
+    assert.ok(Math.abs(lightGlassContrast(0.5) - 0.85) < 1e-9);
+    assert.ok(Math.abs(lightGlassContrast(0.65) - 0.85) < 1e-9);
+    assert.ok(Math.abs(lightGlassContrast(0.75) - 0.6) < 1e-9);
+    assert.ok(Math.abs(lightGlassContrast(1) - 0.35) < 1e-9);
+});
+
+test('the capsule has fully round ends at every size, and only changes radii and side padding', () => {
+    for (const scale of [75, 90, 100, 150]) {
+        const capsule = computePickerMetrics(scale, 'capsule');
+        const rounded = computePickerMetrics(scale, 'rounded');
+        // The panel is at least 1 px taller than this on each side because of its border.
+        const half = (capsule.buttonHeightPx + 2 * capsule.panelPaddingVPx) / 2;
+        assert.ok(capsule.panelRadiusPx >= half, `panel at ${scale}`);
+        assert.ok(Math.abs(capsule.buttonRadiusPx - capsule.buttonWidthPx / 2) <= 0.5, `button at ${scale}`);
+        const { panelRadiusPx, buttonRadiusPx, panelPaddingHPx } = rounded;
+        assert.deepEqual({ ...capsule, panelRadiusPx, buttonRadiusPx, panelPaddingHPx }, rounded);
+    }
+});
+
+test('unknown picker shapes fall back to the capsule', () => {
+    assert.equal(resolvePickerShape('rounded'), 'rounded');
+    for (const value of ['', 'square', 'toString', null, undefined, 1])
+        assert.equal(resolvePickerShape(value), 'capsule');
+    assert.deepEqual(computePickerMetrics(100), computePickerMetrics(100, 'capsule'));
 });

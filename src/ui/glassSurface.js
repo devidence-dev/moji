@@ -7,12 +7,9 @@ import Cogl from 'gi://Cogl';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
-import { glassBrightness } from '../core/appearance.js';
+import { glassBrightness, lightGlassContrast, lightGlassVeil } from '../core/appearance.js';
 import { collectBackdropActors } from '../core/backdrop.js';
 import { ROUNDED_MASK_CODE, ROUNDED_MASK_DECLARATIONS } from './shaders.js';
-import { BLUR_RADIUS, CORNER_RADIUS } from '../core/tokens.js';
-
-const BLUR_EFFECT_NAME = 'moji-glass-blur';
 
 export function getDisplayScale() {
     return St.ThemeContext.get_for_stage(global.stage)?.scale_factor ?? 1;
@@ -30,8 +27,10 @@ function setUniforms(effect, values) {
 const RoundedMask = GObject.registerClass(
     { GTypeName: 'MojiRoundedMask' },
     class MojiRoundedMask extends Shell.GLSLEffect {
-        _radius = CORNER_RADIUS;
+        _radius = 0;
         _dim = 1;
+        _veil = 0;
+        _contrast = 1;
 
         vfunc_build_pipeline() {
             this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, ROUNDED_MASK_DECLARATIONS, ROUNDED_MASK_CODE, true);
@@ -43,9 +42,11 @@ const RoundedMask = GObject.registerClass(
             this.queue_repaint();
         }
 
-        setDim(dim) {
-            if (this._dim === dim) return;
+        setTone(dim, veil, contrast) {
+            if (this._dim === dim && this._veil === veil && this._contrast === contrast) return;
             this._dim = dim;
+            this._veil = veil;
+            this._contrast = contrast;
             this.queue_repaint();
         }
 
@@ -63,73 +64,33 @@ const RoundedMask = GObject.registerClass(
                     ],
                     extent: [actor.width * rs, actor.height * rs],
                     radius: [this._radius * rs],
-                    px: [rs * getDisplayScale()],
                     dim: [this._dim],
+                    veil: [this._veil],
+                    contrast: [this._contrast],
                     // The texture is drawn at a whole scale (2x at 133%) and then shrunk to the real one.
                     aa: [Math.max(1, rs / (actor.peek_stage_views()[0]?.get_scale() ?? rs))],
                 });
+                // Clutter samples the nearest pixel at whole display scales, which leaves a grid over the blur. Its docs ask not
+                // to change this pipeline, but it is this effect's own copy, and Clutter sets the filter again on each repaint.
+                this.get_pipeline()?.set_layer_filters(0, Cogl.PipelineFilter.LINEAR, Cogl.PipelineFilter.LINEAR);
             }
             super.vfunc_paint_target(node, paintContext);
         }
     },
 );
 
-const RoundedClip = GObject.registerClass(
-    { GTypeName: 'MojiRoundedClip' },
-    class MojiRoundedClip extends Clutter.Actor {
-        _init(child, pad, radius) {
-            super._init({
-                clip_to_allocation: true,
-                reactive: false,
-            });
-            this._child = child;
-            this._pad = pad;
-            this._radius = radius;
-            this._mask = new RoundedMask();
-            this._mask.setRadius(radius);
-            this.add_child(child);
-            this.add_effect(this._mask);
-        }
-
-        setGeometry(pad, radius) {
-            this._pad = pad;
-            this._radius = radius;
-            this.queue_relayout();
-        }
-
-        vfunc_allocate(box) {
-            this.set_allocation(box);
-            const w = box.get_width();
-            const h = box.get_height();
-            this._child.allocate(
-                new Clutter.ActorBox({
-                    x1: -this._pad,
-                    y1: -this._pad,
-                    x2: w + this._pad,
-                    y2: h + this._pad,
-                }),
-            );
-            this._mask.setRadius(Math.min(this._radius, w / 2, h / 2));
-        }
-
-        setDim(dim) {
-            this._mask.setDim(dim);
-        }
-    },
-);
-
-function collectWindowGroupClones(box, source, dx, dy, records) {
-    for (const child of collectBackdropActors(source)) {
+function collectWindowGroupClones(box, source, area, records) {
+    for (const child of collectBackdropActors(source, area)) {
         const clone = new Clutter.Clone({ source: child, reactive: false });
         const bindX = new Clutter.BindConstraint({
             source: child,
             coordinate: Clutter.BindCoordinate.X,
-            offset: dx,
+            offset: -area.x,
         });
         const bindY = new Clutter.BindConstraint({
             source: child,
             coordinate: Clutter.BindCoordinate.Y,
-            offset: dy,
+            offset: -area.y,
         });
         clone.add_constraint(bindX);
         clone.add_constraint(bindY);
@@ -147,11 +108,12 @@ export const GlassSurface = GObject.registerClass(
                 can_focus: false,
                 track_hover: false,
             });
-            const displayScale = getDisplayScale();
             this._child = child;
-            this._pad = Math.round(BLUR_RADIUS * displayScale * 2);
-            this._radius = CORNER_RADIUS;
+            this._radius = 0;
+            this._unit = 1;
             this._translucency = undefined;
+            this._lightGlass = false;
+            this._luminance = 1;
             this._glassEnabled = true;
             this._destroyed = false;
             this._cloneConstraints = [];
@@ -162,22 +124,22 @@ export const GlassSurface = GObject.registerClass(
                 can_focus: false,
                 track_hover: false,
             });
-            this._blurBox = new Clutter.Actor({
+            this._backdrop = new Clutter.Actor({
                 clip_to_allocation: true,
                 reactive: false,
             });
-            this._blur = null;
-            this._clip = new RoundedClip(this._blurBox, this._pad, this._radius * displayScale);
+            this._mask = new RoundedMask();
+            this._backdrop.add_effect(this._mask);
 
             this.add_child(this._shadow);
-            this.add_child(this._clip);
+            this.add_child(this._backdrop);
             this.add_child(this._child);
             this.connect('destroy', () => {
                 if (this._destroyed) return;
                 this.clearBackdrop();
                 this._destroyed = true;
-                this._blurBox = null;
-                this._clip = null;
+                this._backdrop = null;
+                this._mask = null;
                 this._shadow = null;
                 this._child = null;
             });
@@ -200,90 +162,84 @@ export const GlassSurface = GObject.registerClass(
                 y2: box.get_height(),
             });
             this._shadow.allocate(inner);
-            this._clip.allocate(inner);
+            this._backdrop.allocate(inner);
             this._child.allocate(inner);
+            this._mask.setRadius(Math.min(this._radius * getDisplayScale(), inner.x2 / 2, inner.y2 / 2));
             this.sync();
         }
 
-        setCornerRadius(radius) {
+        /**
+         * @param {number} radius corner radius in logical pixels
+         * @param {number} unit popup size factor, 1 at size 100
+         */
+        setShape(radius, unit) {
             this._radius = radius;
-            const displayScale = getDisplayScale();
-            this._pad = Math.round(BLUR_RADIUS * displayScale * 2);
-            this._clip.setGeometry(this._pad, this._radius * displayScale);
-            if (this._blur) {
-                this._blur.radius = Math.round(BLUR_RADIUS * displayScale);
-            }
-            this._shadow.set_style(`border-radius: ${Math.round(radius)}px;`);
+            this._unit = unit;
+            this.queue_relayout();
+            this._styleShadow();
+        }
+
+        // Fainter on light glass, where a dark halo would show; grows with the popup size.
+        _styleShadow() {
+            const [y, blur, alpha] = this._lightGlass ? [3, 16, 0.12] : [4, 14, 0.18];
+            this._shadow.set_style(
+                `border-radius: ${Math.round(this._radius)}px; ` +
+                    `box-shadow: 0 ${Math.round(y * this._unit)}px ${Math.round(blur * this._unit)}px 0 rgba(0, 0, 0, ${alpha});`,
+            );
         }
 
         setTranslucency(value) {
             this._translucency = value;
-            this._applyBrightness();
+            this._applyTone();
         }
 
-        // The blur dims the backdrop by brightness; the mask divides it back out, so both use one value.
-        _applyBrightness() {
-            const brightness = glassBrightness(this._translucency);
-            this._clip?.setDim(brightness);
-            if (this._blur) this._blur.brightness = brightness;
+        setLightGlass(light, luminance) {
+            this._lightGlass = light;
+            this._luminance = luminance;
+            this._styleShadow();
+            this._applyTone();
+        }
+
+        // Dimming would turn light glass grey, so there translucency thins the white veil instead.
+        _applyTone() {
+            this._mask?.setTone(
+                this._lightGlass ? 1 : glassBrightness(this._translucency),
+                this._lightGlass ? lightGlassVeil(this._translucency) : 0,
+                lightGlassContrast(this._luminance),
+            );
         }
 
         setGlassEnabled(enabled) {
             this._glassEnabled = Boolean(enabled);
             if (this._glassEnabled) {
                 this._shadow.show();
-                this._clip.show();
+                this._backdrop.show();
             } else {
                 this.clearBackdrop();
                 this._shadow.hide();
-                this._clip.hide();
+                this._backdrop.hide();
             }
         }
 
-        rebuildBackdrop(originX = 0, originY = 0) {
+        rebuildBackdrop(area) {
             this.clearBackdrop();
-            if (!this._glassEnabled) return;
-            const displayScale = getDisplayScale();
-            this._pad = Math.round(BLUR_RADIUS * displayScale * 2);
-            this._clip.setGeometry(this._pad, this._radius * displayScale);
-
-            const dx = this._pad - originX;
-            const dy = this._pad - originY;
-            if (global.window_group) {
-                collectWindowGroupClones(this._blurBox, global.window_group, dx, dy, this._cloneConstraints);
-            }
-            this._ensureBlur();
+            if (!this._glassEnabled || !global.window_group) return;
+            collectWindowGroupClones(this._backdrop, global.window_group, area, this._cloneConstraints);
         }
 
         clearBackdrop() {
-            if (this._destroyed || !this._blurBox) return;
-            if (this._blurBox.get_effect(BLUR_EFFECT_NAME)) {
-                this._blurBox.remove_effect_by_name(BLUR_EFFECT_NAME);
-            }
-            this._blur = null;
+            if (this._destroyed || !this._backdrop) return;
             this._cloneConstraints = [];
-            this._blurBox.destroy_all_children();
+            this._backdrop.destroy_all_children();
         }
 
         sync() {
             if (this._cloneConstraints.length === 0) return;
             // Untransformed position: get_transformed_position() includes the picker's entry scale animation.
             for (const { bindX, bindY } of this._cloneConstraints) {
-                bindX.offset = this._pad - this.x;
-                bindY.offset = this._pad - this.y;
+                bindX.offset = -this.x;
+                bindY.offset = -this.y;
             }
-        }
-
-        _ensureBlur() {
-            this._applyBrightness();
-            if (this._blur) return;
-            const displayScale = getDisplayScale();
-            this._blur = new Shell.BlurEffect({
-                mode: Shell.BlurMode.ACTOR,
-                radius: Math.round(BLUR_RADIUS * displayScale),
-                brightness: glassBrightness(this._translucency),
-            });
-            this._blurBox.add_effect_with_name(BLUR_EFFECT_NAME, this._blur);
         }
     },
 );
