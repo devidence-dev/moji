@@ -10,8 +10,6 @@ jobs:
     ci:
         name: 🧪 CI
         uses: devidence-dev/workflows/.github/workflows/ci-gnome-extension.yml@v2
-        with:
-            run_glsl: false
         permissions:
             contents: read
             id-token: write

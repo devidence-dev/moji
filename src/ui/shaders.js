@@ -71,7 +71,7 @@ rgb = mix(rgb, vec3(1.0), mix(${LIGHT_RIM.min}, ${LIGHT_RIM.max}, facing) * (1.0
 // Dark glass, for white letters: brightness and colour are squeezed apart, over a near-black body with a rim lit along one diagonal.
 float high = max(rgb.r, max(rgb.g, rgb.b));
 float vivid = smoothstep(0.3, 1.0, (high - min(rgb.r, min(rgb.g, rgb.b))) / max(high, 0.001));
-chroma *= mix(${GLASS_CHROMA.grey}, ${GLASS_CHROMA.vivid}, vivid) / (1.0 + ${GLASS_CHROMA.limit}.0 * length(chroma));
+chroma *= mix(float(${GLASS_CHROMA.grey}), ${GLASS_CHROMA.vivid}, vivid) / (1.0 + ${GLASS_CHROMA.limit}.0 * length(chroma));
 float gloss = ${GLASS_GLOSS.reflection} * x;
 rgb = vec3(${GLASS_LIFT} + ${GLASS_GAIN} * (1.0 + gloss) * lum / (1.0 + 0.5 * lum)) + chroma * (1.0 + 0.5 * gloss) + ${GLASS_GLOSS.sheen} * x * x * x * facing;
 // The rim takes its colour from what is right under it, not from what the bevel shows.

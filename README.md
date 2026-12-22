@@ -131,6 +131,7 @@ npm run lint     # Biome lint and format check
 npm run format   # Biome: apply formatting and safe fixes
 npm run coverage # tests with coverage, writes lcov.info
 npm run check    # metadata, JS syntax and schema files
+npm run glsl     # compile the glass shader (needs glslang-tools)
 npm run pack     # build dist/moji@devidence.dev.v<version-name>.shell-extension.zip
 ```
 
