@@ -32,37 +32,6 @@ The system SHALL place the picker near the bottom centre of the focused window w
 - **WHEN** focus moves to another field that has not reported a position
 - **THEN** the previous field's position is not used
 
-### Requirement: Glass appearance follows the system
-The system SHALL draw the picker as a translucent blurred surface that follows the system light or dark style, scales according to `picker-scale` (`75%`–`150%`), adjusts background translucency according to `picker-opacity` (`30%`–`100%`), adjusts selected-item highlight translucency independently according to `selection-opacity` (`30%`–`100%`), and highlights the selection according to the configured `selection-style` (`moji-gradient` by default, `monochrome`, or `system-accent`), keeping characters readable.
-
-#### Scenario: Dark style
-- **WHEN** the system uses the dark style
-- **THEN** the picker is dark glass with light characters
-
-#### Scenario: Light style
-- **WHEN** the system uses the light style
-- **THEN** the picker is light glass with dark characters
-
-#### Scenario: Moji gradient highlight (default)
-- **WHEN** `selection-style` is `moji-gradient`
-- **THEN** the selected variant is highlighted with Moji's translucent cyan-to-blue gradient (modulated by `picker-opacity`) and high-contrast light text
-
-#### Scenario: Monochrome highlight
-- **WHEN** `selection-style` is `monochrome`
-- **THEN** the selected variant uses a dark fill with light text in light style, and a light fill with dark text in dark style
-
-#### Scenario: System accent highlight
-- **WHEN** `selection-style` is `system-accent`
-- **THEN** the selected variant is highlighted with GNOME's system accent colour
-
-#### Scenario: Appearance changes while running
-- **WHEN** the user changes the system style, system accent colour, `selection-style`, `picker-scale`, `picker-opacity`, or `selection-opacity`
-- **THEN** the next picker uses the new values without restarting the extension
-
-#### Scenario: High contrast
-- **WHEN** high contrast is enabled
-- **THEN** the picker stays opaque with a solid border regardless of `picker-opacity` and keeps the selected variant clearly readable
-
 ### Requirement: Appearance never affects input
 The system SHALL keep the picker non-interactive and SHALL remove every visual effect it created when the picker is destroyed.
 
@@ -73,3 +42,70 @@ The system SHALL keep the picker non-interactive and SHALL remove every visual e
 #### Scenario: Disable while open
 - **WHEN** the extension is disabled with the picker open
 - **THEN** the picker and its blur disappear
+
+### Requirement: Dark glass surface
+The system SHALL draw the picker as a rounded (22 px radius, scaled by `picker-scale`) dark glass surface with a blurred backdrop of the content behind it, a faint `1px` border of `rgba(255, 255, 255, 0.24)`, refraction of the backdrop near the edge with boosted colour, and a separate soft shadow, regardless of the system light or dark style. The backdrop blur brightness SHALL be `0.55 × picker-translucency / 80`, where `picker-translucency` is 0–100 and defaults to 100.
+
+#### Scenario: Default look
+- **WHEN** the picker opens with default settings
+- **THEN** it is a dark rounded bar with a blurred backdrop bent at its edge, a faint border and a shadow, and its characters are light
+
+#### Scenario: Light system style
+- **WHEN** the system uses the light style
+- **THEN** the picker is still dark glass with light characters
+
+#### Scenario: Translucency changes while running
+- **WHEN** the user changes `picker-translucency` and opens the picker again
+- **THEN** the next picker uses the new blur brightness without restarting the extension
+
+#### Scenario: Popup size
+- **WHEN** `picker-scale` is 75, 100 or 150
+- **THEN** each variant is a 46×60 px button with a 16 px radius at 100 %, scaled by the setting, and its character and number scale with it
+
+### Requirement: Variant buttons
+The system SHALL show each variant as a rounded vertical button containing its character and, below it, its one-based index number. The selected variant is the only one with a highlight.
+
+#### Scenario: Index numbers
+- **WHEN** the picker shows five variants
+- **THEN** the buttons are numbered 1 to 5 and the highlight moves with the selection
+
+### Requirement: Selection highlight styles
+Outside high contrast, every highlight SHALL have a `2px` ring of `rgba(255, 255, 255, 0.4)`. The system SHALL highlight the selected variant according to `selection-style`, which is `glass` (default), `moji-gradient`, `monochrome` or `system-accent`. Unknown values SHALL fall back to `glass`.
+
+#### Scenario: Glass highlight (default)
+- **WHEN** `selection-style` is `glass`
+- **THEN** the selected button has a top-to-bottom translucent white fill whose strength follows `picker-button-opacity`, with white text, or dark text once the top of the fill is above 0.45 alpha
+
+#### Scenario: Moji gradient highlight
+- **WHEN** `selection-style` is `moji-gradient`
+- **THEN** the selected button has Moji's cyan-to-blue gradient, at alpha 0.75 when `picker-button-opacity` is 28, and white text
+
+#### Scenario: Monochrome highlight
+- **WHEN** `selection-style` is `monochrome`
+- **THEN** the selected button has a light fill, with dark text above 0.45 alpha and white text below it
+
+#### Scenario: System accent highlight
+- **WHEN** `selection-style` is `system-accent`
+- **THEN** the selected button uses GNOME's system accent colour, at alpha 0.75 when `picker-button-opacity` is 28, with the accent foreground colour for text
+
+#### Scenario: Invalid stored value
+- **WHEN** `selection-style` holds a value that is not one of the four
+- **THEN** the picker uses `glass`
+
+### Requirement: Button highlight setting
+The system SHALL use `picker-button-opacity` (0–100, default 15) to set the strength of the selected highlight in all four styles. At 28 each style SHALL show its designed strength; lower values SHALL fade it and 100 SHALL make it solid.
+
+#### Scenario: Button highlight at its default
+- **WHEN** `picker-button-opacity` is 15 and `selection-style` is `glass`
+- **THEN** the highlight has a strength of 0.15
+
+#### Scenario: Button highlight at maximum
+- **WHEN** `picker-button-opacity` is 100
+- **THEN** the highlight of every style is at its strongest
+
+### Requirement: High contrast stays opaque
+The system SHALL keep the picker opaque with a solid border when high contrast is enabled, regardless of `picker-translucency` and `picker-button-opacity`, and SHALL keep the selected variant clearly readable.
+
+#### Scenario: High contrast
+- **WHEN** high contrast is enabled
+- **THEN** the picker has no blur, an opaque dark background, a 2 px white border, and the selected variant uses the high-contrast highlight for `selection-style`

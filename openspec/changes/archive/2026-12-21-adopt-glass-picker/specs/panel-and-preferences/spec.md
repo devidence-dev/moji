@@ -18,7 +18,13 @@ The system SHALL display a symbolic Moji icon in the GNOME Shell top bar while t
 - **THEN** the panel indicator never takes keyboard focus, intercepts typing, or displays typed text
 
 ### Requirement: Preferences window and persistence
-The system SHALL provide a GTK4/Libadwaita preferences window backed by GSettings (`org.gnome.shell.extensions.moji`), with pages in the order General, Appearance and Languages. The General page SHALL hold the hold-delay slider and the "Show icon in top bar" switch. The Appearance page SHALL hold a "Picker Appearance" group with a segmented control for `selection-style` (`Glass`, `Moji gradient`, `Monochrome`, `System accent`), a slider for `picker-scale` (`75%`–`150%`), a slider titled "Glass translucency" for `picker-translucency` (0–100%), and a slider titled "Button highlight" for `picker-button-opacity` (0–100%), plus a read-only "Preview" group that redraws when these settings change. The Languages page SHALL hold a `Languages` group of switches for `languages`. All choices SHALL persist across sessions.
+The system SHALL provide a GTK4/Libadwaita preferences window backed by GSettings (`org.gnome.shell.extensions.moji`), with pages in the order General, Appearance and Languages, and SHALL persist all choices across sessions.
+
+#### Scenario: Page contents
+- **WHEN** the user opens Preferences
+- **THEN** General holds the hold-delay slider and the "Show icon in top bar" switch
+- **AND** Appearance holds a "Picker Appearance" group with a segmented control for `selection-style` (`Glass`, `Moji gradient`, `Monochrome`, `System accent`), a `picker-scale` slider (75–150%), a "Glass translucency" slider for `picker-translucency` (0–100%) and a "Button highlight" slider for `picker-button-opacity` (0–100%), plus a read-only "Preview" group that redraws when these settings change
+- **AND** Languages holds a `Languages` group of switches for `languages`
 
 #### Scenario: Change selection highlight style
 - **WHEN** the user selects `Glass`, `Moji gradient`, `Monochrome` or `System accent` in Preferences
