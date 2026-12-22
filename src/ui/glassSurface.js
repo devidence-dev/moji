@@ -14,7 +14,7 @@ import { BLUR_RADIUS, CORNER_RADIUS } from '../core/tokens.js';
 
 const BLUR_EFFECT_NAME = 'moji-glass-blur';
 
-function getDisplayScale() {
+export function getDisplayScale() {
     return St.ThemeContext.get_for_stage(global.stage)?.scale_factor ?? 1;
 }
 
@@ -65,6 +65,8 @@ const RoundedMask = GObject.registerClass(
                     radius: [this._radius * rs],
                     px: [rs * getDisplayScale()],
                     dim: [this._dim],
+                    // The texture is drawn at a whole scale (2x at 133%) and then shrunk to the real one.
+                    aa: [Math.max(1, rs / (actor.peek_stage_views()[0]?.get_scale() ?? rs))],
                 });
             }
             super.vfunc_paint_target(node, paintContext);
@@ -265,13 +267,10 @@ export const GlassSurface = GObject.registerClass(
 
         sync() {
             if (this._cloneConstraints.length === 0) return;
-            const [x, y] = this.get_transformed_position();
-            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-            const dx = this._pad - x;
-            const dy = this._pad - y;
+            // Untransformed position: get_transformed_position() includes the picker's entry scale animation.
             for (const { bindX, bindY } of this._cloneConstraints) {
-                bindX.offset = dx;
-                bindY.offset = dy;
+                bindX.offset = this._pad - this.x;
+                bindY.offset = this._pad - this.y;
             }
         }
 

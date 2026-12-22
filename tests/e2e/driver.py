@@ -18,6 +18,7 @@ def gs(*a): subprocess.run(['gsettings', *a], check=True)
 gs('set', 'org.gnome.shell', 'enabled-extensions', "['moji@devidence.dev']" if EXT == 'on' else '[]')
 gs('set', 'org.gnome.shell', 'disable-user-extensions', 'false')
 gs('set', 'org.gnome.shell', 'welcome-dialog-last-shown-version', "'999'")
+gs('set', 'org.gnome.desktop.interface', 'enable-animations', 'true')
 # us+intl makes the apostrophe key a dead acute (dead key check); the other runs stay on plain us.
 LAYOUT = 'us+intl' if EXT == 'on' and not LANGS else 'us'
 gs('set', 'org.gnome.desktop.input-sources', 'sources', f"[('xkb','{LAYOUT}')]")
@@ -25,7 +26,8 @@ if EXT == 'on' and LANGS:
     if not re.fullmatch(r'[A-Za-z]{2,3}(-[A-Za-z0-9]+)?(,[A-Za-z]{2,3}(-[A-Za-z0-9]+)?)*', LANGS):
         sys.exit(f'bad LANGS {LANGS!r}')
     gs('set', 'org.gnome.shell.extensions.moji', 'languages', '[' + ', '.join(f"'{l}'" for l in LANGS.split(',')) + ']')
-shell = subprocess.Popen(['gnome-shell', '--headless', '--no-x11', '--wayland-display', 'moji-wl',
+# --unsafe-mode enables org.gnome.Shell Eval, used to read picker state. Isolated test shell only.
+shell = subprocess.Popen(['gnome-shell', '--headless', '--no-x11', '--unsafe-mode', '--wayland-display', 'moji-wl',
                           '--virtual-monitor', '1280x800'], stdout=open(f'{T}/shell.log', 'w'), stderr=subprocess.STDOUT)
 try:
     for _ in range(60):
@@ -71,6 +73,34 @@ try:
         k('shift', True); tap('a'); k('shift', False)
     def t_ctrl_a():
         k('ctrl', True); tap('a'); k('ctrl', False)
+    def shell_eval(code):
+        ok, res = call('org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'Eval', GLib.Variant('(s)', (code,))).unpack()
+        return res if ok else 'eval failed: ' + res
+    popup = {}
+    PICKER = "const s = Main.layoutManager.uiGroup.get_children().find(c => c.constructor.name.includes('MojiGlassSurface'));"
+    def pill_x():
+        # x on screen of the pill and of each item (row children), read in one Eval.
+        raw = shell_eval("(() => { " + PICKER + " const [pill, row] = s._child.get_children(); return { pill: Math.round(pill.get_transformed_position()[0]), items: row.get_children().map(i => Math.round(i.get_transformed_position()[0])) }; })()")
+        try: return json.loads(raw)
+        except ValueError: return None
+    def t_pill_tracks_items():
+        k('u', True); time.sleep(0.9); k('u', False); time.sleep(0.3)
+        opened = pill_x()
+        tap('right'); time.sleep(0.5)
+        moved = pill_x()
+        tap('esc')
+        print('pill x at open', opened, 'after right', moved, flush=True)
+        popup['pill_ok'] = bool(opened and moved) and opened['pill'] == opened['items'][0] and moved['pill'] == moved['items'][1]
+    def t_reopen_mid_fade():
+        # Slow Shell animations so the 120 ms hide fade lasts 2.4 s; the second hold opens the picker inside that fade.
+        shell_eval('imports.gi.St.Settings.get().slow_down_factor = 20')
+        k('u', True); time.sleep(0.9); k('u', False); time.sleep(0.1); tap('esc')
+        k('u', True); time.sleep(0.9); k('u', False); time.sleep(0.1)
+        tap('right'); tap('enter')
+        time.sleep(3.5)
+        popup['visible'] = shell_eval("(() => { " + PICKER + " return s ? s.visible : 'none'; })()")
+        shell_eval('imports.gi.St.Settings.get().slow_down_factor = 1')
+        print('picker visible after reopen:', popup['visible'], flush=True)
     def t_roll():
         k('u', True); time.sleep(0.05); k('n', True); time.sleep(0.05); k('u', False); k('n', False)
     if EXT == 'on' and LANGS:
@@ -92,7 +122,9 @@ try:
             ('hold n, 1 while held', t_hold_digit_while_held, 'ñ'),
             ('hold u, right, enter', t_right_enter, 'ü'),
             ('hold e, esc', t_esc, 'e'),
+            ('hold u, pill x follows right, esc', t_pill_tracks_items, lambda g: g == 'u' and popup.get('pill_ok') is True),
             ('dead acute, a (us+intl)', lambda: (tap('apos'), tap('a')), 'á'),
+            ('esc, reopen mid-fade, right, enter: picker hidden', t_reopen_mid_fade, lambda g: g == 'uü' and popup.get('visible') == 'false'),
         ])
         run_app('terminal', [('terminal: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])
         run_app('password', [('password: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])

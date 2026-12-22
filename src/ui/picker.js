@@ -11,8 +11,8 @@ import {
     resolveSelectionStyleClass,
     selectedTextIsDark,
 } from '../core/appearance.js';
-import { computePickerPosition } from '../core/placement.js';
-import { GlassSurface } from './glassSurface.js';
+import { computePickerPosition, isUsableCursorRect } from '../core/placement.js';
+import { GlassSurface, getDisplayScale } from './glassSurface.js';
 import { GLASS_HIGHLIGHT, MOJI_BLUE, MOJI_CYAN, MONO_FILL, SELECTED_BORDER_PX, WHITE_RGB } from '../core/tokens.js';
 
 const PANEL_STYLE_CLASS = 'moji-glass';
@@ -20,8 +20,17 @@ const HIGH_CONTRAST_STYLE_CLASS = 'moji-picker-high-contrast';
 const ITEM_STYLE_CLASS = 'moji-picker-btn';
 const SELECTED_ITEM_STYLE_CLASS = 'moji-picker-btn-selected';
 const DARK_TEXT_STYLE_CLASS = 'moji-picker-btn-dark-text';
+const PILL_STYLE_CLASS = 'moji-picker-pill';
 const CHAR_STYLE_CLASS = 'moji-picker-char';
 const INDEX_STYLE_CLASS = 'moji-picker-index';
+const APPEAR_DURATION_MS = 180;
+const APPEAR_START_SCALE = 0.92;
+const HIDE_DURATION_MS = 120;
+const PILL_SLIDE_MS = 280;
+const PILL_STRETCH_MS = 100;
+const PILL_SETTLE_MS = 180;
+const PILL_STRETCH_X = 1.2;
+const PILL_SQUASH_Y = 0.92;
 
 function isHighContrast() {
     return Boolean(St.Settings.get()?.high_contrast);
@@ -30,7 +39,6 @@ function isHighContrast() {
 function buildPanelStyle(metrics) {
     return (
         `padding: ${metrics.panelPaddingVPx}px ${metrics.panelPaddingHPx}px; ` +
-        `spacing: ${metrics.panelSpacingPx}px; ` +
         `border-radius: ${metrics.panelRadiusPx}px;`
     );
 }
@@ -136,9 +144,12 @@ function createVariantItem(variant, index, metrics) {
 export class AccentPicker {
     _surface = null;
     _panel = null;
+    _pill = null;
+    _row = null;
     _items = [];
     _selectedIndex = -1;
     _destroyed = false;
+    _hiding = false;
     _currentMetrics = null;
     _currentSelectionStyle = null;
     _currentHighlightAlpha = null;
@@ -168,33 +179,57 @@ export class AccentPicker {
     show(variants, selectedIndex, cursorRect = null) {
         if (this._destroyed || !Array.isArray(variants) || variants.length === 0) return;
 
+        // Stopped transitions do not call onComplete, so a cancelled fade-out cannot hide a newer picker.
+        this._surface?.remove_all_transitions();
+        this._hiding = false;
         this._ensureContainer();
         this._applyAppearance();
         this._rebuildItems(variants);
         this._applySelection(selectedIndex);
+        this._stylePill();
+        this._placePill();
+        this._surface.set_opacity(0);
+        this._surface.set_scale(APPEAR_START_SCALE, APPEAR_START_SCALE);
         this._surface.show();
         const { x, y } = this._positionAt(cursorRect);
         this._surface.rebuildBackdrop(x, y);
+        // Grow from the edge nearest the cursor: bottom when above it (or no usable cursor), top when below.
+        const belowCursor = isUsableCursorRect(cursorRect) && y >= cursorRect.y;
+        this._surface.set_pivot_point(0.5, belowCursor ? 0 : 1);
+        this._surface.ease({
+            opacity: 255,
+            scale_x: 1,
+            scale_y: 1,
+            duration: APPEAR_DURATION_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
     }
 
     /**
-     * Updates the highlighted variant index while the picker is open.
+     * Updates the highlighted variant index while the picker is open: the pill slides and stretches to it.
      *
      * @param {number} selectedIndex
      */
     move(selectedIndex) {
-        if (this._destroyed || this._items.length === 0) return;
+        if (this._destroyed || this._hiding || this._items.length === 0) return;
+        if (selectedIndex === this._selectedIndex) return;
         this._applySelection(selectedIndex);
+        this._slidePill();
     }
 
     /**
-     * Hides the picker, removes its blur effect and clones, and clears transient variant labels.
+     * Fades the picker out, then removes its blur effect and clones, and clears transient variant labels.
      */
     hide() {
-        if (this._destroyed || !this._surface) return;
-        this._surface.clearBackdrop();
-        this._surface.hide();
-        this._clearItems();
+        if (this._destroyed || !this._surface || this._hiding || !this._surface.visible) return;
+        this._hiding = true;
+        this._surface.remove_all_transitions();
+        this._surface.ease({
+            opacity: 0,
+            duration: HIDE_DURATION_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => this._finishHide(),
+        });
     }
 
     /**
@@ -211,23 +246,54 @@ export class AccentPicker {
         this._currentHighContrast = false;
 
         if (!this._surface) return;
+        this._surface.remove_all_transitions();
         this._surface.clearBackdrop();
         Main.layoutManager.removeChrome(this._surface);
         this._surface.destroy();
         this._surface = null;
         this._panel = null;
+        this._pill = null;
+        this._row = null;
+    }
+
+    _finishHide() {
+        if (!this._hiding || this._destroyed || !this._surface) return;
+        this._hiding = false;
+        this._surface.clearBackdrop();
+        this._surface.hide();
+        this._clearItems();
     }
 
     _ensureContainer() {
         if (this._surface) return;
 
-        this._panel = new St.BoxLayout({
-            orientation: Clutter.Orientation.HORIZONTAL,
+        this._panel = new St.Widget({
+            layout_manager: new Clutter.BinLayout(),
             style_class: PANEL_STYLE_CLASS,
             reactive: false,
             can_focus: false,
             track_hover: false,
         });
+        // The pill is added first so it sits behind the row of letters.
+        this._pill = new St.Widget({
+            style_class: PILL_STYLE_CLASS,
+            // BinLayout centres a child that does not expand, whatever its alignment.
+            x_expand: true,
+            y_expand: true,
+            x_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.START,
+            reactive: false,
+            can_focus: false,
+            track_hover: false,
+        });
+        this._row = new St.BoxLayout({
+            orientation: Clutter.Orientation.HORIZONTAL,
+            reactive: false,
+            can_focus: false,
+            track_hover: false,
+        });
+        this._panel.add_child(this._pill);
+        this._panel.add_child(this._row);
 
         this._surface = new GlassSurface(this._panel);
         this._surface.connect('destroy', () => {
@@ -235,10 +301,15 @@ export class AccentPicker {
             this._selectedIndex = -1;
             this._surface = null;
             this._panel = null;
+            this._pill = null;
+            this._row = null;
         });
         this._surface.hide();
 
         Main.layoutManager.addTopChrome(this._surface);
+        // Keep 1 to 9 left to right in right-to-left sessions, so arrows and the pill offset match. A parent
+        // overwrites the direction of what it is given, so this must come after adding to the chrome.
+        this._surface.set_text_direction(Clutter.TextDirection.LTR);
     }
 
     _applyAppearance() {
@@ -256,6 +327,7 @@ export class AccentPicker {
         this._currentHighContrast = highContrast;
 
         this._panel.set_style(buildPanelStyle(metrics));
+        this._row.set_style(`spacing: ${metrics.panelSpacingPx}px;`);
 
         if (highContrast) {
             this._panel.add_style_class_name(HIGH_CONTRAST_STYLE_CLASS);
@@ -280,24 +352,70 @@ export class AccentPicker {
         for (let i = 0; i < variants.length; i++) {
             const item = createVariantItem(variants[i], i, this._currentMetrics);
             this._items.push(item);
-            this._panel.add_child(item);
+            this._row.add_child(item);
         }
     }
 
     _clearItems() {
         this._items = [];
         this._selectedIndex = -1;
-        this._panel?.destroy_all_children();
+        this._row?.destroy_all_children();
+    }
+
+    // The fill is set once per show(): the system accent reads the theme node, which needs the pill on stage.
+    _stylePill() {
+        const baseStyle = buildItemBaseStyle(this._currentMetrics);
+        this._pill.set_style(
+            buildSelectedItemStyle(
+                baseStyle,
+                this._pill,
+                this._currentSelectionStyle,
+                this._currentHighlightAlpha,
+                this._currentHighContrast,
+            ),
+        );
+        this._pill.set_pivot_point(0.5, 0.5);
+    }
+
+    _pillOffset(index) {
+        const step = this._currentMetrics.buttonWidthPx + this._currentMetrics.panelSpacingPx;
+        return index * step * getDisplayScale();
+    }
+
+    _placePill() {
+        this._pill.remove_all_transitions();
+        this._pill.set_scale(1, 1);
+        this._pill.translation_x = this._pillOffset(this._selectedIndex);
+    }
+
+    // Replacing a running ease does not run its onComplete, so a move during the drop continues without a jump.
+    _slidePill() {
+        const pill = this._pill;
+        pill.ease({
+            translation_x: this._pillOffset(this._selectedIndex),
+            duration: PILL_SLIDE_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+        });
+        pill.ease({
+            scale_x: PILL_STRETCH_X,
+            scale_y: PILL_SQUASH_Y,
+            duration: PILL_STRETCH_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () =>
+                pill.ease({
+                    scale_x: 1,
+                    scale_y: 1,
+                    duration: PILL_SETTLE_MS,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                }),
+        });
     }
 
     _applySelection(selectedIndex) {
-        const baseStyle = this._currentMetrics ? buildItemBaseStyle(this._currentMetrics) : null;
-
         if (this._selectedIndex >= 0 && this._selectedIndex < this._items.length) {
             const previousItem = this._items[this._selectedIndex];
             previousItem.remove_style_class_name(SELECTED_ITEM_STYLE_CLASS);
             previousItem.remove_style_class_name(DARK_TEXT_STYLE_CLASS);
-            previousItem.set_style(baseStyle);
         }
 
         if (selectedIndex >= 0 && selectedIndex < this._items.length) {
@@ -310,15 +428,6 @@ export class AccentPicker {
             ) {
                 selectedItem.add_style_class_name(DARK_TEXT_STYLE_CLASS);
             }
-            selectedItem.set_style(
-                buildSelectedItemStyle(
-                    baseStyle,
-                    selectedItem,
-                    this._currentSelectionStyle,
-                    this._currentHighlightAlpha,
-                    this._currentHighContrast,
-                ),
-            );
         } else {
             this._selectedIndex = -1;
         }

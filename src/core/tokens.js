@@ -4,13 +4,12 @@ export const BLUR_RADIUS = 12;
 // Glass body and edge, shared by the Shell shader and the Preferences preview.
 export const GLASS_CAP = 0.55;
 export const GLASS_LIFT = 0.16;
-export const GLASS_SIDE_SHADE = 0.58;
+// Softer than Apple's measured 0.58 on purpose: at fractional scales (133 %) the full value reads as a double outline.
+export const GLASS_SIDE_SHADE = 0.35;
 // Apple's white edge light fades out near the ends of the top and bottom edges (share left at the very end).
 export const GLASS_EDGE_END = 0.55;
 // Edge light strength per unit of glass luminance: weaker over dark backdrops, full over light ones.
 export const GLASS_EDGE_GAIN = 2.3;
-// Share of both edge lines kept over a bright backdrop, where full strength makes the outline look cut out.
-export const GLASS_BRIGHT_EDGE = 0.25;
 
 export const WHITE_RGB = Object.freeze([255, 255, 255]);
 export const MOJI_CYAN = Object.freeze([19, 217, 229]);
