@@ -195,12 +195,13 @@ test('selectedTextIsDark judges glass at the top of its gradient and only white-
 test('computePickerMetrics scales the button and panel geometry for 75, 100, and 150', () => {
     assert.deepEqual(computePickerMetrics(100, 'rounded'), {
         scale: 100,
-        panelPaddingVPx: 6,
-        panelPaddingHPx: 6,
+        panelPaddingVPx: 3,
+        panelPaddingHPx: 3,
         panelSpacingPx: 2,
-        panelRadiusPx: 22,
-        buttonWidthPx: 46,
-        buttonHeightPx: 60,
+        panelRadiusPx: 20,
+        buttonWidthPx: 50,
+        pillOverhangPx: 13,
+        buttonHeightPx: 56,
         buttonRadiusPx: 16,
         buttonBorderPx: 2,
         itemSpacingPx: 0,
@@ -210,12 +211,13 @@ test('computePickerMetrics scales the button and panel geometry for 75, 100, and
 
     assert.deepEqual(computePickerMetrics(150, 'rounded'), {
         scale: 150,
-        panelPaddingVPx: 9,
-        panelPaddingHPx: 9,
+        panelPaddingVPx: 5,
+        panelPaddingHPx: 5,
         panelSpacingPx: 3,
-        panelRadiusPx: 33,
-        buttonWidthPx: 69,
-        buttonHeightPx: 90,
+        panelRadiusPx: 30,
+        buttonWidthPx: 75,
+        pillOverhangPx: 20,
+        buttonHeightPx: 84,
         buttonRadiusPx: 24,
         buttonBorderPx: 3,
         itemSpacingPx: 0,
@@ -225,12 +227,13 @@ test('computePickerMetrics scales the button and panel geometry for 75, 100, and
 
     assert.deepEqual(computePickerMetrics(75, 'rounded'), {
         scale: 75,
-        panelPaddingVPx: 5,
-        panelPaddingHPx: 5,
+        panelPaddingVPx: 2,
+        panelPaddingHPx: 2,
         panelSpacingPx: 2,
-        panelRadiusPx: 17,
-        buttonWidthPx: 35,
-        buttonHeightPx: 45,
+        panelRadiusPx: 15,
+        buttonWidthPx: 38,
+        pillOverhangPx: 10,
+        buttonHeightPx: 42,
         buttonRadiusPx: 12,
         buttonBorderPx: 2,
         itemSpacingPx: 0,
@@ -286,10 +289,10 @@ test('on light glass the selected text starts dark and turns light over a strong
     assert.equal(selectedTextIsDark('monochrome', highlightAlpha('monochrome', 0), true), true);
 });
 
-test('lightFillAlpha is 0.08 at 0, 1 at 1, and about 0.103 at 0.15', () => {
+test('lightFillAlpha is 0.08 at 0, 1 at 1, and about 0.083 at 0.15', () => {
     assert.equal(lightFillAlpha(0), 0.08);
     assert.equal(lightFillAlpha(1), 1);
-    assert.ok(Math.abs(lightFillAlpha(0.15) - 0.103) < 0.001);
+    assert.ok(Math.abs(lightFillAlpha(0.15) - 0.083) < 0.001);
 });
 
 test('darkFillAlpha keeps the minimum fill only when the selection ring is off', () => {
@@ -301,20 +304,21 @@ test('darkFillAlpha keeps the minimum fill only when the selection ring is off',
 test('lightGlassContrast is weakest over a white page and full over colours', () => {
     assert.ok(Math.abs(lightGlassContrast(0.5) - 0.85) < 1e-9);
     assert.ok(Math.abs(lightGlassContrast(0.65) - 0.85) < 1e-9);
-    assert.ok(Math.abs(lightGlassContrast(0.75) - 0.6) < 1e-9);
-    assert.ok(Math.abs(lightGlassContrast(1) - 0.35) < 1e-9);
+    assert.ok(Math.abs(lightGlassContrast(0.75) - 0.565) < 1e-9);
+    assert.ok(Math.abs(lightGlassContrast(1) - 0.28) < 1e-9);
 });
 
-test('the capsule has fully round ends at every size, and only changes radii and side padding', () => {
+test('the capsule has fully round ends at every size, and only changes the radii', () => {
     for (const scale of [75, 90, 100, 150]) {
         const capsule = computePickerMetrics(scale, 'capsule');
         const rounded = computePickerMetrics(scale, 'rounded');
         // The panel is at least 1 px taller than this on each side because of its border.
         const half = (capsule.buttonHeightPx + 2 * capsule.panelPaddingVPx) / 2;
         assert.ok(capsule.panelRadiusPx >= half, `panel at ${scale}`);
-        assert.ok(Math.abs(capsule.buttonRadiusPx - capsule.buttonWidthPx / 2) <= 0.5, `button at ${scale}`);
-        const { panelRadiusPx, buttonRadiusPx, panelPaddingHPx } = rounded;
-        assert.deepEqual({ ...capsule, panelRadiusPx, buttonRadiusPx, panelPaddingHPx }, rounded);
+        assert.ok(Math.abs(capsule.buttonRadiusPx - capsule.buttonHeightPx / 2) <= 0.5, `button at ${scale}`);
+        assert.ok(capsule.buttonWidthPx + 2 * capsule.pillOverhangPx > capsule.buttonHeightPx, `pill at ${scale}`);
+        const { panelRadiusPx, buttonRadiusPx } = rounded;
+        assert.deepEqual({ ...capsule, panelRadiusPx, buttonRadiusPx }, rounded);
     }
 });
 

@@ -30,11 +30,12 @@ const INDEX_STYLE_CLASS = 'moji-picker-index';
 const APPEAR_DURATION_MS = 180;
 const APPEAR_START_SCALE = 0.92;
 const HIDE_DURATION_MS = 120;
-const PILL_SLIDE_MS = 280;
-const PILL_STRETCH_MS = 100;
-const PILL_SETTLE_MS = 180;
-const PILL_STRETCH_X = 1.2;
-const PILL_SQUASH_Y = 0.92;
+const PILL_SLIDE_MS = 260;
+const PILL_STRETCH_MS = 90;
+const PILL_SETTLE_MS = 280;
+// How much wider the drop gets over a whole step, and how much height it loses for each part it widens.
+const PILL_STRETCH = 0.26;
+const PILL_SQUASH = 0.6;
 
 function isHighContrast() {
     return Boolean(St.Settings.get()?.high_contrast);
@@ -47,9 +48,9 @@ function buildPanelStyle(metrics) {
     );
 }
 
-function buildItemBaseStyle(metrics) {
+function buildItemBaseStyle(metrics, outerWidth = metrics.buttonWidthPx) {
     // St adds the two borders to the content dimensions.
-    const width = Math.max(1, metrics.buttonWidthPx - 2 * metrics.buttonBorderPx);
+    const width = Math.max(1, outerWidth - 2 * metrics.buttonBorderPx);
     const height = Math.max(1, metrics.buttonHeightPx - 2 * metrics.buttonBorderPx);
     return (
         `width: ${width}px; height: ${height}px; border-width: ${metrics.buttonBorderPx}px; ` +
@@ -352,7 +353,7 @@ export class AccentPicker {
         this._currentRing = Boolean(ring);
 
         this._panel.set_style(buildPanelStyle(metrics));
-        this._row.set_style(`spacing: ${metrics.panelSpacingPx}px;`);
+        this._row.set_style(`spacing: ${metrics.panelSpacingPx}px; padding: 0 ${metrics.pillOverhangPx}px;`);
 
         if (highContrast) {
             this._panel.add_style_class_name(HIGH_CONTRAST_STYLE_CLASS);
@@ -419,10 +420,12 @@ export class AccentPicker {
     // The fill is set once per show(): the system accent reads the theme node, which needs the pill on stage.
     _stylePill() {
         const border = this._currentMetrics.buttonBorderPx;
+        const pillWidth = this._currentMetrics.buttonWidthPx + 2 * this._currentMetrics.pillOverhangPx;
         const ring = this._currentHighContrast || (this._currentRing && !this._lightGlass);
         // Without the ring, padding takes the border's place: St leaves a gap under a transparent one.
         const baseStyle =
-            buildItemBaseStyle(this._currentMetrics) + (ring ? '' : ` border-width: 0; padding: ${border}px;`);
+            buildItemBaseStyle(this._currentMetrics, pillWidth) +
+            (ring ? '' : ` border-width: 0; padding: ${border}px;`);
         this._pill.set_style(
             buildSelectedItemStyle(
                 baseStyle,
@@ -448,17 +451,21 @@ export class AccentPicker {
         this._pill.translation_x = this._pillOffset(this._selectedIndex);
     }
 
+    // A drop: the body slides in one go while its shape stretches, then settles with a small wobble.
+    // A shorter way left stretches it less, so quick back-and-forth presses never push it out of the bar.
     // Replacing a running ease does not run its onComplete, so a move during the drop continues without a jump.
     _slidePill() {
         const pill = this._pill;
+        const goal = this._pillOffset(this._selectedIndex);
+        const stretch = PILL_STRETCH * Math.min(1, Math.abs(goal - pill.translation_x) / this._pillOffset(1));
         pill.ease({
-            translation_x: this._pillOffset(this._selectedIndex),
+            translation_x: goal,
             duration: PILL_SLIDE_MS,
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
         });
         pill.ease({
-            scale_x: PILL_STRETCH_X,
-            scale_y: PILL_SQUASH_Y,
+            scale_x: 1 + stretch,
+            scale_y: 1 - PILL_SQUASH * stretch,
             duration: PILL_STRETCH_MS,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () =>
@@ -466,7 +473,7 @@ export class AccentPicker {
                     scale_x: 1,
                     scale_y: 1,
                     duration: PILL_SETTLE_MS,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    mode: Clutter.AnimationMode.EASE_OUT_BACK,
                 }),
         });
     }

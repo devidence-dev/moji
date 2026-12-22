@@ -231,8 +231,8 @@ export function darkFillAlpha(alpha, ring) {
 export function selectedTextIsDark(selectionStyle, alpha, lightGlass = false) {
     if (lightGlass) {
         if (selectionStyle === 'moji-gradient') return true;
-        // The light fill reads lighter than its alpha, so white letters only work above 0.65.
-        return alpha <= (selectionStyle === 'system-accent' ? 0.95 : 0.65);
+        // The light fill reads lighter than its alpha, so white letters only work above 0.67.
+        return alpha <= (selectionStyle === 'system-accent' ? 0.95 : 0.67);
     }
     return (selectionStyle === 'glass' || selectionStyle === 'monochrome') && needsDarkSelectedText(alpha);
 }
@@ -249,6 +249,7 @@ export function selectedTextIsDark(selectionStyle, alpha, lightGlass = false) {
  *   panelSpacingPx: number,
  *   panelRadiusPx: number,
  *   buttonWidthPx: number,
+ *   pillOverhangPx: number,
  *   buttonHeightPx: number,
  *   buttonRadiusPx: number,
  *   buttonBorderPx: number,
@@ -258,17 +259,18 @@ export function selectedTextIsDark(selectionStyle, alpha, lightGlass = false) {
  * }}
  */
 export function computePickerMetrics(scale, shape) {
-    const { panelRadius, buttonRadius, paddingH } = PICKER_SHAPES[resolvePickerShape(shape)];
+    const { panelRadius, buttonRadius } = PICKER_SHAPES[resolvePickerShape(shape)];
     const resolvedScale = resolvePickerScale(scale);
     const factor = resolvedScale / 100;
 
     return {
         scale: resolvedScale,
         panelPaddingVPx: Math.round(PICKER_SIZES.paddingV * factor),
-        panelPaddingHPx: Math.round(paddingH * factor),
+        panelPaddingHPx: Math.round(PICKER_SIZES.paddingH * factor),
         panelSpacingPx: Math.round(PICKER_SIZES.spacing * factor),
         panelRadiusPx: Math.round(panelRadius * factor),
         buttonWidthPx: Math.round(PICKER_SIZES.buttonWidth * factor),
+        pillOverhangPx: Math.round(PICKER_SIZES.pillOverhang * factor),
         buttonHeightPx: Math.round(PICKER_SIZES.buttonHeight * factor),
         buttonRadiusPx: Math.round(buttonRadius * factor),
         buttonBorderPx: Math.round(SELECTED_BORDER_PX * factor),

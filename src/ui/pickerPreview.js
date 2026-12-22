@@ -175,7 +175,7 @@ function drawDarkGlass(cr, x, y, w, h, r, translucency) {
     cr.paint();
     cr.setSourceRGBA(...rgba(WHITE_RGB, GLASS_LIFT));
     cr.paint();
-    strokeRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, GLASS_RIM * Math.SQRT1_2));
+    strokeRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, GLASS_RIM.max * Math.SQRT1_2));
 }
 
 function unselectedColors({ highContrast, lightGlass }) {
@@ -202,7 +202,10 @@ function drawPill(cr, width, height, state) {
     const metrics = computePickerMetrics(state.scale, state.shape);
     const count = SAMPLE_VARIANTS.length;
     const pillWidth =
-        2 * metrics.panelPaddingHPx + count * metrics.buttonWidthPx + (count - 1) * metrics.panelSpacingPx;
+        2 * metrics.panelPaddingHPx +
+        count * metrics.buttonWidthPx +
+        (count - 1) * metrics.panelSpacingPx +
+        2 * metrics.pillOverhangPx;
     const pillHeight = 2 * metrics.panelPaddingVPx + metrics.buttonHeightPx;
     const x = (width - pillWidth) / 2;
     const y = (height - pillHeight) / 2;
@@ -222,7 +225,7 @@ function drawPill(cr, width, height, state) {
         cr.restore();
     }
 
-    let btnX = x + metrics.panelPaddingHPx;
+    let btnX = x + metrics.panelPaddingHPx + metrics.pillOverhangPx;
     const btnY = y + metrics.panelPaddingVPx;
 
     for (let i = 0; i < count; i += 1) {
@@ -230,9 +233,9 @@ function drawPill(cr, width, height, state) {
         const colors = selected
             ? drawSelectedButton(
                   cr,
-                  btnX,
+                  btnX - metrics.pillOverhangPx,
                   btnY,
-                  metrics.buttonWidthPx,
+                  metrics.buttonWidthPx + 2 * metrics.pillOverhangPx,
                   metrics.buttonHeightPx,
                   metrics.buttonRadiusPx,
                   state,
@@ -243,9 +246,9 @@ function drawPill(cr, width, height, state) {
             const radius = metrics.buttonRadiusPx;
             strokeRounded(
                 cr,
-                btnX,
+                btnX - metrics.pillOverhangPx,
                 btnY,
-                metrics.buttonWidthPx,
+                metrics.buttonWidthPx + 2 * metrics.pillOverhangPx,
                 metrics.buttonHeightPx,
                 radius,
                 ring,

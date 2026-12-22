@@ -79,8 +79,8 @@ try:
     popup = {}
     PICKER = "const s = Main.layoutManager.uiGroup.get_children().find(c => c.constructor.name.includes('MojiGlassSurface'));"
     def pill_x():
-        # x on screen of the pill and of each item (row children), read in one Eval.
-        raw = shell_eval("(() => { " + PICKER + " const [pill, row] = s._child.get_children(); return { pill: Math.round(pill.get_transformed_position()[0]), items: row.get_children().map(i => Math.round(i.get_transformed_position()[0])) }; })()")
+        # centre x on screen of the pill and of each item (row children), read in one Eval.
+        raw = shell_eval("(() => { " + PICKER + " const [pill, row] = s._child.get_children(); const cx = a => Math.round(a.get_transformed_position()[0] + a.get_transformed_size()[0] / 2); return { pill: cx(pill), items: row.get_children().map(cx) }; })()")
         try: return json.loads(raw)
         except ValueError: return None
     def t_pill_tracks_items():
@@ -91,6 +91,31 @@ try:
         tap('esc')
         print('pill x at open', opened, 'after right', moved, flush=True)
         popup['pill_ok'] = bool(opened and moved) and opened['pill'] == opened['items'][0] and moved['pill'] == moved['items'][1]
+    def t_pill_stays_inside():
+        # Quick back-and-forth moves at both ends, watched on every frame. past > 0 means the pill crossed the bar's border.
+        k('u', True); time.sleep(0.9); k('u', False); time.sleep(0.3)
+        shell_eval("""(() => {
+            const picker = Main.extensionManager.lookup('moji@devidence.dev').stateObj._controller._picker;
+            const GLib = imports.gi.GLib, pill = picker._pill, panel = picker._panel, last = picker._items.length - 1;
+            const seen = globalThis.mojiPill = { past: -99, frames: 0 };
+            const watch = global.stage.connect('after-paint', () => {
+                const width = pill.width * pill.scale_x;
+                const left = pill.x + pill.translation_x + pill.pivot_point.x * (pill.width - width);
+                seen.past = Math.max(seen.past, 1 - left, left + width - (panel.width - 1));
+                seen.frames++;
+            });
+            let at = 0;
+            const move = (delay, index) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, at += delay, () => { picker.move(index); return GLib.SOURCE_REMOVE; });
+            for (const gap of [10, 20, 40]) for (const [a, b] of [[1, 0], [last - 1, last], [0, last]]) { move(450, a); move(gap, b); move(80, a); }
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, at + 450, () => { global.stage.disconnect(watch); seen.done = true; return GLib.SOURCE_REMOVE; });
+        })()""")
+        time.sleep(6.5)
+        raw = shell_eval('globalThis.mojiPill')
+        tap('esc')
+        print('pill past the border', raw, flush=True)
+        try: seen = json.loads(raw)
+        except ValueError: seen = {}
+        popup['inside_ok'] = seen.get('done') is True and seen.get('frames', 0) > 50 and seen.get('past', 1) <= 0
     def t_glass_tone():
         # Reads the picker's tone (true = light glass) after the backdrop sample has landed.
         k('u', True); time.sleep(0.9); k('u', False); time.sleep(0.3)
@@ -130,6 +155,7 @@ try:
             ('hold u, right, enter', t_right_enter, 'ü'),
             ('hold e, esc', t_esc, 'e'),
             ('hold u, pill x follows right, esc', t_pill_tracks_items, lambda g: g == 'u' and popup.get('pill_ok') is True),
+            ('hold u, quick moves: pill stays inside the bar, esc', t_pill_stays_inside, lambda g: g == 'u' and popup.get('inside_ok') is True),
             ('dead acute, a (us+intl)', lambda: (tap('apos'), tap('a')), 'á'),
             ('esc, reopen mid-fade, right, enter: picker hidden', t_reopen_mid_fade, lambda g: g == 'uü' and popup.get('visible') == 'false'),
         ])

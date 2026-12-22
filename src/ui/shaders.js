@@ -1,15 +1,15 @@
 // Started from mirx 0.2.0 (src/ui/shaders.js); its glass look now differs from mirx on purpose.
 // Rounded glass: offscreen padding uniforms (spike), plus edge refraction, richer colour and a thin rim.
 import {
-    DARK_BLUR_STEP,
+    BLUR_STEP,
     GLASS_CHROMA,
     GLASS_GAIN,
+    GLASS_GLOSS,
     GLASS_LIFT,
     GLASS_RIM,
     GLASS_UNITS,
     LENS_REACH,
     LENS_WIDTH,
-    LIGHT_BLUR_STEP,
     LIGHT_CHROMA,
     LIGHT_GAIN,
     LIGHT_HUE_ROOM,
@@ -46,7 +46,7 @@ vec2 bent = c - n * (1.0 - sqrt(1.0 - x * x)) * ${LENS_REACH} * extent.y;
 // Blurred before the bend, as on iOS: what the bevel squeezes keeps its strength instead of fading.
 vec3 rgb = vec3(0.0);
 float weights = 0.0;
-float blurStep = (veil > 0.0 ? ${LIGHT_BLUR_STEP} : ${DARK_BLUR_STEP}) * u;
+float blurStep = ${BLUR_STEP} * u;
 for (int i = -3; i <= 3; i++) {
     for (int j = -3; j <= 3; j++) {
         vec2 o = vec2(float(i), float(j));
@@ -72,12 +72,13 @@ rgb = mix(rgb, vec3(1.0), mix(${LIGHT_RIM.min}, ${LIGHT_RIM.max}, facing) * (1.0
 float high = max(rgb.r, max(rgb.g, rgb.b));
 float vivid = smoothstep(0.3, 1.0, (high - min(rgb.r, min(rgb.g, rgb.b))) / max(high, 0.001));
 chroma *= mix(${GLASS_CHROMA.grey}, ${GLASS_CHROMA.vivid}, vivid) / (1.0 + ${GLASS_CHROMA.limit}.0 * length(chroma));
-rgb = vec3(${GLASS_LIFT} + ${GLASS_GAIN} * lum / (1.0 + 0.5 * lum)) + chroma;
+float gloss = ${GLASS_GLOSS.reflection} * x;
+rgb = vec3(${GLASS_LIFT} + ${GLASS_GAIN} * (1.0 + gloss) * lum / (1.0 + 0.5 * lum)) + chroma * (1.0 + 0.5 * gloss) + ${GLASS_GLOSS.sheen} * x * x * x * facing;
 // The rim takes its colour from what is right under it, not from what the bevel shows.
-float rim = 1.0 - smoothstep(0.0, 1.6, e);
+float rim = 1.0 - smoothstep(0.0, 2.0, e);
 vec3 under = backdrop(c) * dim;
 under -= dot(under, vec3(0.2126, 0.7152, 0.0722));
-rgb = mix(rgb, vec3(1.0), ${GLASS_RIM} * mix(0.05, 1.0, pow(facing, 0.7)) * rim) + rim * under / (1.0 + 3.0 * length(under));
+rgb = mix(rgb, vec3(1.0), mix(${GLASS_RIM.min}, ${GLASS_RIM.max}, pow(facing, 0.7)) * rim) + rim * under / (1.0 + 3.0 * length(under));
 rgb = clamp(rgb, 0.0, 1.0);
 }
 // aa is one screen pixel in texture pixels, so the curve stays smooth at fractional display scales.
