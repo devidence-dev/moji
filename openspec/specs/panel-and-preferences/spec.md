@@ -40,6 +40,10 @@ The system SHALL provide a GTK4/Libadwaita preferences window backed by GSetting
 - **WHEN** the user drags the popup size, glass translucency or button highlight slider
 - **THEN** the preview updates immediately and the integer value is persisted in GSettings
 
+#### Scenario: Preview matches the picker
+- **WHEN** the user changes the selection style, popup size, glass translucency or button highlight
+- **THEN** the preview shows the same highlight style, edge light and highlight strength the picker uses at that setting, approximated with Cairo over a synthetic wallpaper
+
 #### Scenario: Toggle preferred languages
 - **WHEN** the user toggles one or more switches in the `Languages` group
 - **THEN** `languages` is persisted as a string array (`as`) and the picker orders those languages' variants first without restarting; leaving all switches off (`[]`) follows the system locale

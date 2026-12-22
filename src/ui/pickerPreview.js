@@ -7,7 +7,6 @@ import { computePickerMetrics, glassBrightness, highlightAlpha, selectedTextIsDa
 import {
     DARK_TEXT,
     FALLBACK_ACCENT,
-    GLASS_BRIGHT_EDGE,
     GLASS_CAP,
     GLASS_EDGE_END,
     GLASS_EDGE_GAIN,
@@ -160,7 +159,7 @@ const edgeGain = (translucency) =>
     Math.min(1, GLASS_EDGE_GAIN * (GLASS_LIFT + (1 - GLASS_LIFT) * GLASS_CAP * glassBrightness(translucency)));
 
 // Horizontal alpha mask: the white light is GLASS_EDGE_END * k at the ends, rising to k by 1.5 radii in.
-// It drops to GLASS_BRIGHT_EDGE on the right, where the preview backdrop is bright.
+// It drops to zero on the right, where the preview backdrop is bright.
 function edgeEndMask(x, w, r, k) {
     const a = 0.5 * r;
     const b = 1.5 * r;
@@ -169,9 +168,7 @@ function edgeEndMask(x, w, r, k) {
         [0, k * GLASS_EDGE_END],
         [a, k * GLASS_EDGE_END],
         [b, k],
-        [w - b, k * GLASS_BRIGHT_EDGE],
-        [w - a, k * GLASS_BRIGHT_EDGE * GLASS_EDGE_END],
-        [w, k * GLASS_BRIGHT_EDGE * GLASS_EDGE_END],
+        [w - b, 0],
     ];
     for (const [dist, alpha] of stops) {
         gradient.addColorStopRGBA(dist / w, 1, 1, 1, alpha);
@@ -191,7 +188,7 @@ function drawGlassEdge(cr, x, y, w, h, r, lightMask) {
     const light = [1, 0.25, 0].map((k, i) => [(i * r) / 2, k]);
     const darkMask = new Cairo.LinearGradient(x, 0, x + w, 0);
     darkMask.addColorStopRGBA(0, 0, 0, 0, 1);
-    darkMask.addColorStopRGBA(1, 0, 0, 0, GLASS_BRIGHT_EDGE);
+    darkMask.addColorStopRGBA(1, 0, 0, 0, 0);
     cr.pushGroup();
     strokeEdge([0, 0, 0], dark);
     cr.popGroupToSource();
