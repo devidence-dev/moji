@@ -69,13 +69,17 @@ Fallback F (no live blur): the same pill, border, shadow and highlight, with a t
 
 **Revised 2026-12-21 after review in a real session** (supersedes the geometry in Decision 6): the picker felt cramped. Padding `12px 14px`, spacing `6px`, panel radius `26px`, buttons `44×58px` with radius `14px`, character and number centred as a pair with `4px` between them; all scaled by `picker-scale`.
 
+**Revised again 2026-12-21 (design review, supersedes the geometry above):** padding `6px`, spacing `2px`, panel radius `22px`, buttons `46×60px` including a `2px` border, radius `16px`; letter `24px` and number `12px`, both weight 600; the selected button has a `rgba(255,255,255,0.72)` ring and, for `glass`, a top-to-bottom fill; glass brightness `0.27 × picker-translucency / 80`. mirx still uses `0.42`; porting it there is a follow-up.
+
+**Liquid glass (2026-12-21, chosen by the user from three renders; supersedes brightness, blur and border above):** brightness `0.55 × picker-translucency / 80`, blur radius `12`, a faint `1px` bar border at alpha `0.24`, and the mask shader bends the backdrop within 20 px of the edge and boosts saturation by 1.7. White text contrast over white windows is lower than with `0.27`. mirx is unchanged; porting is a follow-up.
+
 ### 7. Settings (phase 3)
 | Key | Type / range | Default | Change |
 |---|---|---|---|
 | `selection-style` | enum: `glass`, `moji-gradient`, `monochrome`, `system-accent` | `glass` | `glass` added and default changed. Explicit old values are kept. |
 | `picker-scale` | i 75–150 | 100 | unchanged |
-| `picker-translucency` | i 0–100 | 80 | new, UI "Glass translucency" |
-| `picker-button-opacity` | i 0–100 | 28 | new, UI "Button highlight" |
+| `picker-translucency` | i 0–100 | 100 | new, UI "Glass translucency" |
+| `picker-button-opacity` | i 0–100 | 15 | new, UI "Button highlight" |
 | `picker-opacity` | i | — | removed |
 | `selection-opacity` | i | — | removed |
 | `languages`, `hold-delay-ms`, `show-panel-indicator` | — | unchanged | UI label of the switch becomes "Show icon in top bar" |

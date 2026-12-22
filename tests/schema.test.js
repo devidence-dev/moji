@@ -33,18 +33,18 @@ test('selection-style allows glass, moji-gradient, monochrome, and system-accent
     assert.match(block, /<default>'glass'<\/default>/);
 });
 
-test('picker-translucency and picker-button-opacity have range 0..100 and mirx defaults', () => {
+test('picker-translucency and picker-button-opacity have range 0..100 and moji defaults', () => {
     const translucency = extractKeyBlock('picker-translucency');
     assert.ok(translucency);
     assert.match(translucency, /type="i"/);
     assert.match(translucency, /<range min="0" max="100"\/>/);
-    assert.match(translucency, /<default>80<\/default>/);
+    assert.match(translucency, /<default>100<\/default>/);
 
     const buttonOpacity = extractKeyBlock('picker-button-opacity');
     assert.ok(buttonOpacity);
     assert.match(buttonOpacity, /type="i"/);
     assert.match(buttonOpacity, /<range min="0" max="100"\/>/);
-    assert.match(buttonOpacity, /<default>28<\/default>/);
+    assert.match(buttonOpacity, /<default>15<\/default>/);
 });
 
 test('show-panel-indicator summary is updated to Show icon in top bar', () => {

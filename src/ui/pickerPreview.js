@@ -3,10 +3,11 @@ import Cairo from 'cairo';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
-import { computePickerMetrics, glassBrightness, highlightAlpha, needsDarkSelectedText } from '../core/appearance.js';
+import { computePickerMetrics, glassBrightness, highlightAlpha, selectedTextIsDark } from '../core/appearance.js';
 import {
     DARK_TEXT,
     FALLBACK_ACCENT,
+    GLASS_HIGHLIGHT,
     GLASS_TINT,
     HC_DARK,
     HC_PREVIEW_BG,
@@ -16,8 +17,9 @@ import {
     MOJI_BLUE,
     MOJI_CYAN,
     MONO_FILL,
+    SELECTED_BORDER_ALPHA,
+    SELECTED_BORDER_PX,
     WHITE_ALPHAS,
-    WHITE_BORDER_ALPHA,
     WHITE_RGB,
 } from './tokens.js';
 
@@ -72,28 +74,13 @@ function drawBackdrop(cr, width, height) {
     cr.fill();
 }
 
-const DARK_TEXT_RGB = [rgba(DARK_TEXT), rgba(HC_DARK)];
-
-// Dark text sits on light fills and needs no shadow; light text gets a soft drop shadow for legibility.
-function isDarkText(color) {
-    return DARK_TEXT_RGB.some((dark) => dark.slice(0, 3).every((c, i) => c === color[i]));
-}
-
-function drawText(cr, label, cx, cy, fontPt, bold, color) {
+function drawText(cr, label, cx, cy, fontPx, color) {
     const layout = PangoCairo.create_layout(cr);
-    const weight = bold ? 'Bold ' : '';
-    layout.set_font_description(Pango.FontDescription.from_string(`Sans ${weight}${fontPt}`));
+    layout.set_font_description(Pango.FontDescription.from_string(`Sans Semi-Bold ${fontPx}px`));
     layout.set_text(label, -1);
     const [tw, th] = layout.get_pixel_size();
-    const x = cx - tw / 2;
-    const y = cy - th / 2;
-    if (!isDarkText(color)) {
-        cr.setSourceRGBA(0, 0, 0, 0.6);
-        cr.moveTo(x, y + 1);
-        PangoCairo.show_layout(cr, layout);
-    }
     cr.setSourceRGBA(...color);
-    cr.moveTo(x, y);
+    cr.moveTo(cx - tw / 2, cy - th / 2);
     PangoCairo.show_layout(cr, layout);
 }
 
@@ -103,9 +90,13 @@ function drawGlassSelectedButton(cr, x, y, w, h, r, state, alpha) {
         strokeRounded(cr, x, y, w, h, r, WHITE);
         return { charColor: rgba(HC_DARK), indexColor: rgba(HC_DARK) };
     }
-    fillRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, alpha));
-    strokeRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, WHITE_BORDER_ALPHA));
-    if (needsDarkSelectedText(alpha)) {
+    const fill = new Cairo.LinearGradient(x, y, x, y + h);
+    fill.addColorStopRGBA(0, ...rgba(WHITE_RGB, alpha * GLASS_HIGHLIGHT.top));
+    fill.addColorStopRGBA(1, ...rgba(WHITE_RGB, alpha * GLASS_HIGHLIGHT.bottom));
+    rounded(cr, x, y, w, h, r);
+    cr.setSource(fill);
+    cr.fill();
+    if (selectedTextIsDark('glass', alpha)) {
         return { charColor: rgba(DARK_TEXT), indexColor: rgba(DARK_TEXT) };
     }
     return { charColor: WHITE, indexColor: rgba(WHITE_RGB, INDEX_SELECTED_ALPHA) };
@@ -117,7 +108,7 @@ function drawMonochromeSelectedButton(cr, x, y, w, h, r, highContrast, alpha) {
         return { charColor: rgba(HC_DARK), indexColor: rgba(HC_DARK) };
     }
     fillRounded(cr, x, y, w, h, r, rgba(MONO_FILL, alpha));
-    const text = needsDarkSelectedText(alpha) ? rgba(DARK_TEXT) : WHITE;
+    const text = selectedTextIsDark('monochrome', alpha) ? rgba(DARK_TEXT) : WHITE;
     return { charColor: text, indexColor: text };
 }
 
@@ -199,12 +190,26 @@ function drawPill(cr, width, height, state) {
                   metrics.buttonRadiusPx,
                   state,
               )
-            : { charColor: WHITE, indexColor: unselectedIndexColor };
+            : { charColor: rgba(WHITE_RGB, state.highContrast ? 1 : 0.84), indexColor: unselectedIndexColor };
+        if (selected && !state.highContrast) {
+            const ring = rgba(WHITE_RGB, SELECTED_BORDER_ALPHA);
+            const radius = metrics.buttonRadiusPx;
+            strokeRounded(
+                cr,
+                btnX,
+                btnY,
+                metrics.buttonWidthPx,
+                metrics.buttonHeightPx,
+                radius,
+                ring,
+                SELECTED_BORDER_PX,
+            );
+        }
         const cx = btnX + metrics.buttonWidthPx / 2;
         const charCy = btnY + metrics.buttonHeightPx * 0.38;
         const indexCy = btnY + metrics.buttonHeightPx * 0.76;
-        drawText(cr, SAMPLE_VARIANTS[i], cx, charCy, metrics.charFontSizePt, true, colors.charColor);
-        drawText(cr, String(i + 1), cx, indexCy, metrics.indexFontSizePt, false, colors.indexColor);
+        drawText(cr, SAMPLE_VARIANTS[i], cx, charCy, metrics.charFontSizePx, colors.charColor);
+        drawText(cr, String(i + 1), cx, indexCy, metrics.indexFontSizePx, colors.indexColor);
         btnX += metrics.buttonWidthPx + metrics.panelSpacingPx;
     }
 }

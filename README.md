@@ -97,11 +97,11 @@ Choose **Preferences** from the top bar icon menu, or run `gnome-extensions pref
 | General    | Show icon in top bar | On            | Show or hide the top-bar icon                           |
 | Appearance | Selection highlight  | Glass         | Glass, Moji gradient, Monochrome or System accent       |
 | Appearance | Popup size           | 100%          | 75–150%; scales the buttons, spacing and corner radius  |
-| Appearance | Glass translucency   | 80%           | 0–100%; blur brightness (`0.42 × value / 80`)           |
-| Appearance | Button highlight     | 28%           | 0–100%; strength of the selected highlight, all styles  |
+| Appearance | Glass translucency   | 100%          | 0–100%; blur brightness (`0.55 × value / 80`)           |
+| Appearance | Button highlight     | 15%           | 0–100%; strength of the selected highlight, all styles  |
 | Languages  | Languages            | System locale | Español, Français, Deutsch, Português, Italiano, Català |
 
-`Button highlight` at its default keeps each style's designed look; `0` is faint and `100` solid. High contrast ignores `Glass translucency` and `Button highlight` and renders an opaque `#111111` bar with a `2px` white border.
+`Button highlight` at `28` shows each style at its designed strength; `0` is faint and `100` solid. High contrast ignores `Glass translucency` and `Button highlight` and renders an opaque `#111111` bar with a `2px` white border.
 
 When several languages use the same key, the one higher in the list comes first. With none selected, Moji uses the first supported language of your system locale (`LANGUAGE`/`LANG`), so on a system whose language is supported you cannot get the plain macOS order by switching everything off.
 

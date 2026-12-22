@@ -5,15 +5,15 @@ import {
     SELECTION_STYLE_CLASSES,
     computePickerMetrics,
     highlightAlpha,
-    needsDarkSelectedText,
     resolvePickerButtonOpacity,
     resolvePickerTranslucency,
     resolveSelectionStyle,
     resolveSelectionStyleClass,
+    selectedTextIsDark,
 } from '../core/appearance.js';
 import { computePickerPosition } from '../core/placement.js';
 import { GlassSurface } from './glassSurface.js';
-import { MOJI_BLUE, MOJI_CYAN, MONO_FILL, WHITE_RGB } from './tokens.js';
+import { GLASS_HIGHLIGHT, MOJI_BLUE, MOJI_CYAN, MONO_FILL, SELECTED_BORDER_PX, WHITE_RGB } from './tokens.js';
 
 const PANEL_STYLE_CLASS = 'moji-glass';
 const HIGH_CONTRAST_STYLE_CLASS = 'moji-picker-high-contrast';
@@ -36,9 +36,9 @@ function buildPanelStyle(metrics) {
 }
 
 function buildItemBaseStyle(metrics) {
-    // St adds the two 1px borders to the content dimensions.
-    const width = Math.max(1, metrics.buttonWidthPx - 2);
-    const height = Math.max(1, metrics.buttonHeightPx - 2);
+    // St adds the two borders to the content dimensions.
+    const width = Math.max(1, metrics.buttonWidthPx - 2 * SELECTED_BORDER_PX);
+    const height = Math.max(1, metrics.buttonHeightPx - 2 * SELECTED_BORDER_PX);
     return (
         `width: ${width}px; height: ${height}px; ` +
         `border-radius: ${metrics.buttonRadiusPx}px; spacing: ${metrics.itemSpacingPx}px;`
@@ -64,7 +64,12 @@ function buildSelectedItemStyle(baseStyle, selectedItem, selectionStyle, alpha, 
         return baseStyle;
     }
     if (selectionStyle === 'glass') {
-        return appendInlineStyle(baseStyle, `background-color: rgba(${WHITE_RGB}, ${alpha});`);
+        return appendInlineStyle(
+            baseStyle,
+            'background-gradient-direction: vertical; ' +
+                `background-gradient-start: rgba(${WHITE_RGB}, ${alpha * GLASS_HIGHLIGHT.top}); ` +
+                `background-gradient-end: rgba(${WHITE_RGB}, ${alpha * GLASS_HIGHLIGHT.bottom});`,
+        );
     }
     if (selectionStyle === 'moji-gradient') {
         return appendInlineStyle(
@@ -115,8 +120,8 @@ function createVariantItem(variant, index, metrics) {
 
     if (metrics) {
         item.set_style(buildItemBaseStyle(metrics));
-        charLabel.set_style(`font-size: ${metrics.charFontSizePt}pt;`);
-        indexLabel.set_style(`font-size: ${metrics.indexFontSizePt}pt;`);
+        charLabel.set_style(`font-size: ${metrics.charFontSizePx}px;`);
+        indexLabel.set_style(`font-size: ${metrics.indexFontSizePx}px;`);
     }
 
     item.add_child(charLabel);
@@ -299,8 +304,10 @@ export class AccentPicker {
             this._selectedIndex = selectedIndex;
             const selectedItem = this._items[selectedIndex];
             selectedItem.add_style_class_name(SELECTED_ITEM_STYLE_CLASS);
-            const whiteFill = ['glass', 'monochrome'].includes(this._currentSelectionStyle);
-            if (whiteFill && !this._currentHighContrast && needsDarkSelectedText(this._currentHighlightAlpha)) {
+            if (
+                !this._currentHighContrast &&
+                selectedTextIsDark(this._currentSelectionStyle, this._currentHighlightAlpha)
+            ) {
                 selectedItem.add_style_class_name(DARK_TEXT_STYLE_CLASS);
             }
             selectedItem.set_style(

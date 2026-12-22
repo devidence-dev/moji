@@ -1,4 +1,4 @@
-import { CORNER_RADIUS, PICKER_SIZES } from '../ui/tokens.js';
+import { CORNER_RADIUS, GLASS_HIGHLIGHT, PICKER_SIZES } from '../ui/tokens.js';
 
 export const DEFAULT_SELECTION_STYLE = 'glass';
 
@@ -6,15 +6,18 @@ export const DEFAULT_PICKER_SCALE = 100;
 export const MIN_PICKER_SCALE = 75;
 export const MAX_PICKER_SCALE = 150;
 
-export const DEFAULT_PICKER_TRANSLUCENCY = 80;
+export const DEFAULT_PICKER_TRANSLUCENCY = 100;
 export const MIN_PICKER_TRANSLUCENCY = 0;
 export const MAX_PICKER_TRANSLUCENCY = 100;
 
-export const DEFAULT_PICKER_BUTTON_OPACITY = 28;
+export const DEFAULT_PICKER_BUTTON_OPACITY = 15;
 export const MIN_PICKER_BUTTON_OPACITY = 0;
 export const MAX_PICKER_BUTTON_OPACITY = 100;
 
-export const GLASS_DEFAULT_BRIGHTNESS = 0.42;
+// Slider reference points: what a given slider value looks like, independent of the defaults.
+export const GLASS_REFERENCE_BRIGHTNESS = 0.55;
+const REFERENCE_TRANSLUCENCY = 80;
+const REFERENCE_BUTTON_OPACITY = 28;
 
 const SELECTION_STYLE_CLASS_MAP = new Map([
     ['glass', 'moji-selection-glass'],
@@ -115,17 +118,17 @@ export function resolvePickerButtonOpacity(opacity) {
 }
 
 /**
- * Maps picker-translucency (0..100, default 80) to Shell.BlurEffect brightness.
- * At default 80, brightness is 0.42 (mirx Vidrio baseline).
+ * Maps picker-translucency (0..100, default 100) to Shell.BlurEffect brightness.
+ * At 80, brightness is 0.55 (clearer than mirx's 0.42 so the glass shows what is behind it).
  *
  * @param {number | null | undefined} [translucency]
  * @returns {number}
  */
 export function glassBrightness(translucency = DEFAULT_PICKER_TRANSLUCENCY) {
-    return GLASS_DEFAULT_BRIGHTNESS * (resolvePickerTranslucency(translucency) / DEFAULT_PICKER_TRANSLUCENCY);
+    return GLASS_REFERENCE_BRIGHTNESS * (resolvePickerTranslucency(translucency) / REFERENCE_TRANSLUCENCY);
 }
 
-// Highlight alpha at button opacity 0 and at the default, per style. 100 is always solid.
+// Highlight alpha at button opacity 0 and at 28, per style. 100 is always solid.
 const HIGHLIGHT_ALPHAS = Object.freeze({
     glass: [0, 0.28],
     'moji-gradient': [0.15, 0.75],
@@ -135,7 +138,7 @@ const HIGHLIGHT_ALPHAS = Object.freeze({
 
 /**
  * Alpha of the selected button's highlight: "Button highlight" drives all four styles.
- * The default (28) keeps each style's designed strength.
+ * 28 is each style's designed strength.
  *
  * @param {string | null | undefined} selectionStyle
  * @param {number | null | undefined} [opacity]
@@ -144,7 +147,7 @@ const HIGHLIGHT_ALPHAS = Object.freeze({
 export function highlightAlpha(selectionStyle, opacity = DEFAULT_PICKER_BUTTON_OPACITY) {
     const [floor, base] = HIGHLIGHT_ALPHAS[resolveSelectionStyle(selectionStyle)];
     const value = resolvePickerButtonOpacity(opacity);
-    const knee = DEFAULT_PICKER_BUTTON_OPACITY;
+    const knee = REFERENCE_BUTTON_OPACITY;
     const alpha =
         value <= knee ? floor + ((base - floor) * value) / knee : base + ((1 - base) * (value - knee)) / (100 - knee);
     return Math.round(alpha * 1000) / 1000;
@@ -153,6 +156,19 @@ export function highlightAlpha(selectionStyle, opacity = DEFAULT_PICKER_BUTTON_O
 /** White text stops being readable on a white fill above this alpha. */
 export function needsDarkSelectedText(fillAlpha) {
     return fillAlpha > 0.45;
+}
+
+/**
+ * Whether the selected letter needs dark text. Only the white-fill styles can; glass uses the top of its gradient, where the letter sits.
+ *
+ * @param {string | null | undefined} selectionStyle
+ * @param {number} alpha highlightAlpha() result for the style
+ * @returns {boolean}
+ */
+export function selectedTextIsDark(selectionStyle, alpha) {
+    if (selectionStyle === 'glass') return needsDarkSelectedText(alpha * GLASS_HIGHLIGHT.top);
+    if (selectionStyle === 'monochrome') return needsDarkSelectedText(alpha);
+    return false;
 }
 
 /**
@@ -169,8 +185,8 @@ export function needsDarkSelectedText(fillAlpha) {
  *   buttonHeightPx: number,
  *   buttonRadiusPx: number,
  *   itemSpacingPx: number,
- *   charFontSizePt: number,
- *   indexFontSizePt: number,
+ *   charFontSizePx: number,
+ *   indexFontSizePx: number,
  * }}
  */
 export function computePickerMetrics(scale) {
@@ -187,7 +203,7 @@ export function computePickerMetrics(scale) {
         buttonHeightPx: Math.round(PICKER_SIZES.buttonHeight * factor),
         buttonRadiusPx: Math.round(PICKER_SIZES.buttonRadius * factor),
         itemSpacingPx: Math.round(PICKER_SIZES.itemSpacing * factor),
-        charFontSizePt: Math.round(PICKER_SIZES.charFontPt * factor * 10) / 10,
-        indexFontSizePt: Math.round(PICKER_SIZES.indexFontPt * factor * 10) / 10,
+        charFontSizePx: Math.round(PICKER_SIZES.charFontPx * factor * 10) / 10,
+        indexFontSizePx: Math.round(PICKER_SIZES.indexFontPx * factor * 10) / 10,
     };
 }

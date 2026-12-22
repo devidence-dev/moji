@@ -8,10 +8,10 @@ Moji and mirx ship as one suite, and mirx 0.2.0 introduced the "Vidrio" look: da
 
 - **Spike first:** before any other work, test whether a live backdrop (a `Clutter.Clone` of `global.window_group`) plus mirx's rounded-mask shader gives a clean, rounded blur over live content. The result is a go/no-go gate (see tasks.md).
 - Picker is always dark glass, like mirx. **BREAKING:** the light style is removed.
-- Picker is a rounded bar (radius 26) with a 44×58 px button (radius 14) per variant, blur dimmed to 0.42, a separate shadow widget, and a 0.30-alpha white border.
+- Picker is a rounded bar (radius 22) with a 46×60 px button (radius 16) per variant, blur at brightness 0.55 with radius 12 and edge refraction, a separate shadow widget, and a 0.24-alpha 1px white border.
 - Default selection highlight is translucent white with a border. The `moji-gradient` and `system-accent` styles remain selectable; `monochrome` remains too, and is flagged as a candidate for removal.
 - High contrast stays opaque with a solid border.
-- Preferences use mirx's names and defaults: "Glass translucency" (80) and "Button highlight" (28), replacing "Background opacity" and "Highlight opacity". No migration: moji has no published release.
+- Preferences use mirx's names, with moji's own defaults: "Glass translucency" (100) and "Button highlight" (15), replacing "Background opacity" and "Highlight opacity". No migration: moji has no published release.
 - Preferences page order matches mirx: General, Appearance (with a live preview), Languages.
 - The panel switch is titled "Show icon in top bar". The panel menu and README follow mirx's structure and cross-mention the suite.
 - Copied mirx modules are renamed with `Moji*` GType names so both extensions can share a gnome-shell process.
