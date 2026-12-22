@@ -209,14 +209,13 @@ export function lightFillAlpha(alpha) {
 }
 
 /**
- * Alpha of the glass style's fill on dark glass: with the ring it is left alone, without it the fill keeps MIN_FILL.
+ * Alpha of the glass style's fill on dark glass when no ring is drawn: never fainter than MIN_FILL.
  *
  * @param {number} alpha highlightAlpha() result for the style
- * @param {boolean} ring whether the selection ring is drawn
  * @returns {number}
  */
-export function darkFillAlpha(alpha, ring) {
-    return ring ? alpha : Math.max(alpha, MIN_FILL);
+export function darkFillAlpha(alpha) {
+    return Math.max(alpha, MIN_FILL);
 }
 
 /**

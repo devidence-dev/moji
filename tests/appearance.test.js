@@ -295,10 +295,9 @@ test('lightFillAlpha is 0.08 at 0, 1 at 1, and about 0.083 at 0.15', () => {
     assert.ok(Math.abs(lightFillAlpha(0.15) - 0.083) < 0.001);
 });
 
-test('darkFillAlpha keeps the minimum fill only when the selection ring is off', () => {
-    assert.equal(darkFillAlpha(0, true), 0);
-    assert.equal(darkFillAlpha(0, false), 0.08);
-    assert.equal(darkFillAlpha(0.15, false), 0.15);
+test('darkFillAlpha never goes below the minimum fill', () => {
+    assert.equal(darkFillAlpha(0), 0.08);
+    assert.equal(darkFillAlpha(0.15), 0.15);
 });
 
 test('lightGlassContrast is weakest over a white page and full over colours', () => {

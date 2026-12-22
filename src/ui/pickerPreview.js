@@ -40,7 +40,8 @@ const PREVIEW_HEIGHT = 170;
 const rgba = (rgb, a = 1) => [...rgb.map((c) => c / 255), a];
 const WHITE = rgba(WHITE_RGB);
 
-function rounded(cr, x, y, w, h, radius) {
+// Shapes are drawn in a box: { x, y, w, h, r }, where r is the corner radius.
+function rounded(cr, { x, y, w, h, r: radius }) {
     const r = Math.min(radius, w / 2, h / 2);
     cr.newSubPath();
     cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
@@ -50,15 +51,15 @@ function rounded(cr, x, y, w, h, radius) {
     cr.closePath();
 }
 
-function fillRounded(cr, x, y, w, h, radius, color) {
-    rounded(cr, x, y, w, h, radius);
+function fillRounded(cr, box, color) {
+    rounded(cr, box);
     cr.setSourceRGBA(...color);
     cr.fill();
 }
 
-function strokeRounded(cr, x, y, w, h, radius, color, lineWidth = 1) {
+function strokeRounded(cr, { x, y, w, h, r }, color, lineWidth = 1) {
     const half = lineWidth / 2;
-    rounded(cr, x + half, y + half, w - lineWidth, h - lineWidth, radius);
+    rounded(cr, { x: x + half, y: y + half, w: w - lineWidth, h: h - lineWidth, r });
     cr.setSourceRGBA(...color);
     cr.setLineWidth(lineWidth);
     cr.stroke();
@@ -99,25 +100,25 @@ function drawText(cr, label, cx, cy, fontPx, color) {
     PangoCairo.show_layout(cr, layout);
 }
 
-function drawGlassSelectedButton(cr, x, y, w, h, r, state, alpha) {
+function drawGlassSelectedButton(cr, box, state, alpha) {
     if (state.highContrast) {
-        fillRounded(cr, x, y, w, h, r, WHITE);
-        strokeRounded(cr, x, y, w, h, r, WHITE);
+        fillRounded(cr, box, WHITE);
+        strokeRounded(cr, box, WHITE);
         return { charColor: rgba(HC_DARK), indexColor: rgba(HC_DARK) };
     }
-    fillRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, darkFillAlpha(alpha, state.ring)));
+    fillRounded(cr, box, rgba(WHITE_RGB, state.ring ? alpha : darkFillAlpha(alpha)));
     if (selectedTextIsDark('glass', alpha)) {
         return { charColor: rgba(DARK_TEXT), indexColor: rgba(DARK_TEXT) };
     }
     return { charColor: WHITE, indexColor: rgba(WHITE_RGB, INDEX_SELECTED_ALPHA) };
 }
 
-function drawMonochromeSelectedButton(cr, x, y, w, h, r, highContrast, alpha) {
+function drawMonochromeSelectedButton(cr, box, highContrast, alpha) {
     if (highContrast) {
-        fillRounded(cr, x, y, w, h, r, WHITE);
+        fillRounded(cr, box, WHITE);
         return { charColor: rgba(HC_DARK), indexColor: rgba(HC_DARK) };
     }
-    fillRounded(cr, x, y, w, h, r, rgba(MONO_FILL, alpha));
+    fillRounded(cr, box, rgba(MONO_FILL, alpha));
     const text = selectedTextIsDark('monochrome', alpha) ? rgba(DARK_TEXT) : WHITE;
     return { charColor: text, indexColor: text };
 }
@@ -128,54 +129,55 @@ function lightSelectedColors(selectionStyle, alpha) {
     return { charColor: text, indexColor: text };
 }
 
-function drawGradientSelectedButton(cr, x, y, w, h, r, state, alpha) {
+function drawGradientSelectedButton(cr, box, state, alpha) {
     const strength = state.highContrast ? 1 : alpha;
+    const { x, y, w, h } = box;
     const grad = new Cairo.LinearGradient(x, y + h / 2, x + w, y + h / 2);
     grad.addColorStopRGBA(0, ...rgba(MOJI_CYAN, strength));
     grad.addColorStopRGBA(1, ...rgba(MOJI_BLUE, strength));
-    rounded(cr, x, y, w, h, r);
+    rounded(cr, box);
     cr.setSource(grad);
     cr.fill();
-    if (state.highContrast) strokeRounded(cr, x, y, w, h, r, WHITE);
+    if (state.highContrast) strokeRounded(cr, box, WHITE);
     if (state.lightGlass) return lightSelectedColors('moji-gradient', alpha);
     return { charColor: WHITE, indexColor: rgba(WHITE_RGB, INDEX_SELECTED_ALPHA) };
 }
 
-function drawAccentSelectedButton(cr, x, y, w, h, r, state, alpha) {
+function drawAccentSelectedButton(cr, box, state, alpha) {
     const [ar, ag, ab] = state.accentRgb ?? rgba(FALLBACK_ACCENT);
-    fillRounded(cr, x, y, w, h, r, [ar, ag, ab, state.highContrast ? 1 : alpha]);
+    fillRounded(cr, box, [ar, ag, ab, state.highContrast ? 1 : alpha]);
     if (state.lightGlass) return lightSelectedColors('system-accent', alpha);
     return { charColor: WHITE, indexColor: rgba(WHITE_RGB, INDEX_SELECTED_ALPHA) };
 }
 
-function drawSelectedButton(cr, x, y, w, h, r, state) {
+function drawSelectedButton(cr, box, state) {
     const { selectionStyle, highContrast, lightGlass } = state;
     const alpha = highlightAlpha(selectionStyle, state.buttonOpacity);
     if (lightGlass && (selectionStyle === 'glass' || selectionStyle === 'monochrome')) {
-        fillRounded(cr, x, y, w, h, r, rgba(DARK_FILL, lightFillAlpha(alpha)));
+        fillRounded(cr, box, rgba(DARK_FILL, lightFillAlpha(alpha)));
         return lightSelectedColors(selectionStyle, alpha);
     }
-    if (selectionStyle === 'moji-gradient') return drawGradientSelectedButton(cr, x, y, w, h, r, state, alpha);
-    if (selectionStyle === 'monochrome') return drawMonochromeSelectedButton(cr, x, y, w, h, r, highContrast, alpha);
-    if (selectionStyle === 'system-accent') return drawAccentSelectedButton(cr, x, y, w, h, r, state, alpha);
-    return drawGlassSelectedButton(cr, x, y, w, h, r, state, alpha);
+    if (selectionStyle === 'moji-gradient') return drawGradientSelectedButton(cr, box, state, alpha);
+    if (selectionStyle === 'monochrome') return drawMonochromeSelectedButton(cr, box, highContrast, alpha);
+    if (selectionStyle === 'system-accent') return drawAccentSelectedButton(cr, box, state, alpha);
+    return drawGlassSelectedButton(cr, box, state, alpha);
 }
 
 // Same as the shader's light glass: a white veil and a bright rim.
-function drawLightGlass(cr, x, y, w, h, r, translucency) {
+function drawLightGlass(cr, box, translucency) {
     cr.setSourceRGBA(...rgba(WHITE_RGB, lightGlassVeil(translucency)));
     cr.paint();
-    strokeRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, LIGHT_RIM.max * Math.SQRT1_2));
+    strokeRounded(cr, box, rgba(WHITE_RGB, LIGHT_RIM.max * Math.SQRT1_2));
 }
 
 // Same as the shader's dark glass: a faint backdrop over a near-black body. The preview's rim is even,
 // averaging the shader's diagonal light.
-function drawDarkGlass(cr, x, y, w, h, r, translucency) {
+function drawDarkGlass(cr, box, translucency) {
     cr.setSourceRGBA(0, 0, 0, 1 - GLASS_GAIN * glassBrightness(translucency));
     cr.paint();
     cr.setSourceRGBA(...rgba(WHITE_RGB, GLASS_LIFT));
     cr.paint();
-    strokeRounded(cr, x, y, w, h, r, rgba(WHITE_RGB, GLASS_RIM.max * Math.SQRT1_2));
+    strokeRounded(cr, box, rgba(WHITE_RGB, GLASS_RIM.max * Math.SQRT1_2));
 }
 
 function unselectedColors({ highContrast, lightGlass }) {
@@ -188,73 +190,65 @@ function unselectedColors({ highContrast, lightGlass }) {
 
 // Soft concentric shadow approximating St's box-shadow (glassSurface.js _styleShadow), scaled with the popup:
 // 0 3px 16px rgba(0,0,0,0.12) on light glass, 0 4px 14px rgba(0,0,0,0.18) on dark glass. 12 rings.
-function drawShadow(cr, x, y, w, h, r, scale, lightGlass) {
+function drawShadow(cr, { x, y, w, h, r }, scale, lightGlass) {
     const unit = scale / 100;
     const shadowY = (lightGlass ? 3 : 4) * unit;
     const shadowAlpha = lightGlass ? 0.0053 : 0.008;
     for (let ring = 12; ring > 0; ring -= 1) {
         const d = ring * unit;
-        fillRounded(cr, x - d, y + shadowY - d, w + 2 * d, h + 2 * d, r + d, [0, 0, 0, shadowAlpha]);
+        const box = { x: x - d, y: y + shadowY - d, w: w + 2 * d, h: h + 2 * d, r: r + d };
+        fillRounded(cr, box, [0, 0, 0, shadowAlpha]);
     }
 }
 
 function drawPill(cr, width, height, state) {
     const metrics = computePickerMetrics(state.scale, state.shape);
     const count = SAMPLE_VARIANTS.length;
-    const pillWidth =
+    const barWidth =
         2 * metrics.panelPaddingHPx +
         count * metrics.buttonWidthPx +
         (count - 1) * metrics.panelSpacingPx +
         2 * metrics.pillOverhangPx;
-    const pillHeight = 2 * metrics.panelPaddingVPx + metrics.buttonHeightPx;
-    const x = (width - pillWidth) / 2;
-    const y = (height - pillHeight) / 2;
-    const r = Math.min(metrics.panelRadiusPx, pillWidth / 2, pillHeight / 2);
+    const barHeight = 2 * metrics.panelPaddingVPx + metrics.buttonHeightPx;
+    const bar = {
+        x: (width - barWidth) / 2,
+        y: (height - barHeight) / 2,
+        w: barWidth,
+        h: barHeight,
+        r: Math.min(metrics.panelRadiusPx, barWidth / 2, barHeight / 2),
+    };
 
     if (state.highContrast) {
-        fillRounded(cr, x, y, pillWidth, pillHeight, r, rgba(HC_DARK));
-        strokeRounded(cr, x, y, pillWidth, pillHeight, r, WHITE, 2);
+        fillRounded(cr, bar, rgba(HC_DARK));
+        strokeRounded(cr, bar, WHITE, 2);
     } else {
-        drawShadow(cr, x, y, pillWidth, pillHeight, r, metrics.scale, state.lightGlass);
+        drawShadow(cr, bar, metrics.scale, state.lightGlass);
         cr.save();
-        rounded(cr, x, y, pillWidth, pillHeight, r);
+        rounded(cr, bar);
         cr.clip();
         drawBackdrop(cr, width, height, state.lightGlass);
         const drawGlass = state.lightGlass ? drawLightGlass : drawDarkGlass;
-        drawGlass(cr, x, y, pillWidth, pillHeight, r, state.translucency);
+        drawGlass(cr, bar, state.translucency);
         cr.restore();
     }
 
-    let btnX = x + metrics.panelPaddingHPx + metrics.pillOverhangPx;
-    const btnY = y + metrics.panelPaddingVPx;
+    let btnX = bar.x + metrics.panelPaddingHPx + metrics.pillOverhangPx;
+    const btnY = bar.y + metrics.panelPaddingVPx;
+    // The first variant is the selected one.
+    const pill = {
+        x: btnX - metrics.pillOverhangPx,
+        y: btnY,
+        w: metrics.buttonWidthPx + 2 * metrics.pillOverhangPx,
+        h: metrics.buttonHeightPx,
+        r: metrics.buttonRadiusPx,
+    };
+    const selectedColors = drawSelectedButton(cr, pill, state);
+    if (state.ring && !state.highContrast && !state.lightGlass) {
+        strokeRounded(cr, pill, rgba(WHITE_RGB, SELECTED_BORDER_ALPHA), metrics.buttonBorderPx);
+    }
 
     for (let i = 0; i < count; i += 1) {
-        const selected = i === 0;
-        const colors = selected
-            ? drawSelectedButton(
-                  cr,
-                  btnX - metrics.pillOverhangPx,
-                  btnY,
-                  metrics.buttonWidthPx + 2 * metrics.pillOverhangPx,
-                  metrics.buttonHeightPx,
-                  metrics.buttonRadiusPx,
-                  state,
-              )
-            : unselectedColors(state);
-        if (selected && state.ring && !state.highContrast && !state.lightGlass) {
-            const ring = rgba(WHITE_RGB, SELECTED_BORDER_ALPHA);
-            const radius = metrics.buttonRadiusPx;
-            strokeRounded(
-                cr,
-                btnX - metrics.pillOverhangPx,
-                btnY,
-                metrics.buttonWidthPx + 2 * metrics.pillOverhangPx,
-                metrics.buttonHeightPx,
-                radius,
-                ring,
-                metrics.buttonBorderPx,
-            );
-        }
+        const colors = i === 0 ? selectedColors : unselectedColors(state);
         const cx = btnX + metrics.buttonWidthPx / 2;
         const charCy = btnY + metrics.buttonHeightPx * 0.38;
         const indexCy = btnY + metrics.buttonHeightPx * 0.76;
@@ -266,13 +260,14 @@ function drawPill(cr, width, height, state) {
 
 function drawPreview(cr, width, height, state) {
     cr.save();
-    rounded(cr, 0, 0, width, height, 12);
+    const frame = { x: 0, y: 0, w: width, h: height, r: 12 };
+    rounded(cr, frame);
     cr.clip();
     if (state.highContrast) {
         cr.setSourceRGBA(...rgba(HC_PREVIEW_BG));
         cr.rectangle(0, 0, width, height);
         cr.fill();
-        strokeRounded(cr, 0, 0, width, height, 12, WHITE, 1);
+        strokeRounded(cr, frame, WHITE);
     } else {
         drawBackdrop(cr, width, height, state.lightGlass);
     }

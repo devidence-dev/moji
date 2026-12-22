@@ -81,7 +81,10 @@ function buildSelectedItemStyle(baseStyle, selectedItem, selectionStyle, alpha, 
         return appendInlineStyle(baseStyle, `background-color: rgba(${DARK_FILL}, ${lightFillAlpha(alpha)});`);
     }
     if (selectionStyle === 'glass') {
-        return appendInlineStyle(baseStyle, `background-color: rgba(${WHITE_RGB}, ${darkFillAlpha(alpha, ring)});`);
+        return appendInlineStyle(
+            baseStyle,
+            `background-color: rgba(${WHITE_RGB}, ${ring ? alpha : darkFillAlpha(alpha)});`,
+        );
     }
     if (selectionStyle === 'moji-gradient') {
         return appendInlineStyle(
@@ -210,9 +213,11 @@ export class AccentPicker {
         // Without the fade-in there is nothing to hide the tone change, so wait for it.
         if (St.Settings.get().enable_animations) this._appear();
         else
-            toneReady.then((current) => {
-                if (current) this._appear();
-            });
+            toneReady
+                .then((current) => {
+                    if (current) this._appear();
+                })
+                .catch((error) => console.error('Moji: could not show the picker', error));
     }
 
     _appear() {
