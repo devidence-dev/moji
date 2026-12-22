@@ -7,7 +7,7 @@ import {
     DEFAULT_PICKER_SCALE,
     DEFAULT_PICKER_TRANSLUCENCY,
     DEFAULT_SELECTION_STYLE,
-    GLASS_DEFAULT_BRIGHTNESS,
+    GLASS_REFERENCE_BRIGHTNESS,
     MAX_PICKER_BUTTON_OPACITY,
     MAX_PICKER_SCALE,
     MAX_PICKER_TRANSLUCENCY,
@@ -24,6 +24,7 @@ import {
     resolvePickerTranslucency,
     resolveSelectionStyle,
     resolveSelectionStyleClass,
+    selectedTextIsDark,
     snapSliderValue,
 } from '../src/core/appearance.js';
 
@@ -78,7 +79,7 @@ test('invalid, empty, mistyped, and missing selection styles fall back to glass'
 
 test('exported selection style constants are frozen and aligned', () => {
     assert.equal(DEFAULT_SELECTION_STYLE, 'glass');
-    assert.equal(GLASS_DEFAULT_BRIGHTNESS, 0.42);
+    assert.equal(GLASS_REFERENCE_BRIGHTNESS, 0.55);
     assert.deepEqual(SELECTION_STYLE_CLASSES, [
         'moji-selection-glass',
         'moji-selection-gradient',
@@ -103,8 +104,8 @@ test('resolvePickerScale rounds, clamps, and falls back to default', () => {
     }
 });
 
-test('resolvePickerTranslucency rounds, clamps, and falls back to default 80', () => {
-    assert.equal(DEFAULT_PICKER_TRANSLUCENCY, 80);
+test('resolvePickerTranslucency rounds, clamps, and falls back to default 100', () => {
+    assert.equal(DEFAULT_PICKER_TRANSLUCENCY, 100);
     assert.equal(MIN_PICKER_TRANSLUCENCY, 0);
     assert.equal(MAX_PICKER_TRANSLUCENCY, 100);
     assert.equal(resolvePickerTranslucency(80), 80);
@@ -120,8 +121,8 @@ test('resolvePickerTranslucency rounds, clamps, and falls back to default 80', (
     }
 });
 
-test('resolvePickerButtonOpacity rounds, clamps, and falls back to default 28', () => {
-    assert.equal(DEFAULT_PICKER_BUTTON_OPACITY, 28);
+test('resolvePickerButtonOpacity rounds, clamps, and falls back to default 15', () => {
+    assert.equal(DEFAULT_PICKER_BUTTON_OPACITY, 15);
     assert.equal(MIN_PICKER_BUTTON_OPACITY, 0);
     assert.equal(MAX_PICKER_BUTTON_OPACITY, 100);
     assert.equal(resolvePickerButtonOpacity(28), 28);
@@ -137,23 +138,25 @@ test('resolvePickerButtonOpacity rounds, clamps, and falls back to default 28', 
     }
 });
 
-test('glassBrightness maps translucency using 0.42 * translucency / 80', () => {
-    assert.equal(glassBrightness(), 0.42);
-    assert.equal(glassBrightness(80), 0.42);
+test('glassBrightness maps translucency using 0.55 * translucency / 80', () => {
+    assert.equal(glassBrightness(), 0.6875);
+    assert.equal(glassBrightness(80), 0.55);
     assert.equal(glassBrightness(0), 0);
-    assert.equal(glassBrightness(40), 0.21);
-    assert.ok(Math.abs(glassBrightness(100) - 0.525) < 1e-12);
+    assert.equal(glassBrightness(40), 0.275);
+    assert.ok(Math.abs(glassBrightness(100) - 0.6875) < 1e-12);
     assert.equal(glassBrightness(-20), 0);
-    assert.ok(Math.abs(glassBrightness(140) - 0.525) < 1e-12);
-    assert.equal(glassBrightness(Number.NaN), 0.42);
-    assert.equal(glassBrightness(undefined), 0.42);
+    assert.ok(Math.abs(glassBrightness(140) - 0.6875) < 1e-12);
+    assert.equal(glassBrightness(Number.NaN), 0.6875);
+    assert.equal(glassBrightness(undefined), 0.6875);
 });
 
-test('highlightAlpha keeps each style at its designed strength by default', () => {
-    assert.equal(highlightAlpha('glass'), 0.28);
-    assert.equal(highlightAlpha('moji-gradient'), 0.75);
-    assert.equal(highlightAlpha('monochrome'), 1);
-    assert.equal(highlightAlpha('system-accent'), 0.75);
+test('highlightAlpha gives each style its designed strength at 28, and fades it at the default 15', () => {
+    assert.equal(highlightAlpha('glass', 28), 0.28);
+    assert.equal(highlightAlpha('moji-gradient', 28), 0.75);
+    assert.equal(highlightAlpha('monochrome', 28), 1);
+    assert.equal(highlightAlpha('system-accent', 28), 0.75);
+    assert.equal(highlightAlpha('glass'), 0.15);
+    assert.equal(highlightAlpha('moji-gradient'), 0.471);
 });
 
 test('highlightAlpha moves with button opacity in every style', () => {
@@ -174,47 +177,57 @@ test('needsDarkSelectedText switches above 0.45 fill alpha', () => {
     assert.equal(needsDarkSelectedText(1), true);
 });
 
+test('selectedTextIsDark judges glass at the top of its gradient and only white-fill styles', () => {
+    assert.equal(selectedTextIsDark('glass', highlightAlpha('glass', 50)), true);
+    assert.equal(selectedTextIsDark('glass', highlightAlpha('glass', 60)), true);
+    assert.equal(selectedTextIsDark('glass', highlightAlpha('glass', 28)), false);
+    assert.equal(selectedTextIsDark('monochrome', highlightAlpha('monochrome')), true);
+    assert.equal(selectedTextIsDark('monochrome', highlightAlpha('monochrome', 0)), false);
+    assert.equal(selectedTextIsDark('moji-gradient', 1), false);
+    assert.equal(selectedTextIsDark('system-accent', 1), false);
+});
+
 test('computePickerMetrics scales the button and panel geometry for 75, 100, and 150', () => {
     assert.deepEqual(computePickerMetrics(100), {
         scale: 100,
-        panelPaddingVPx: 12,
-        panelPaddingHPx: 14,
-        panelSpacingPx: 6,
-        panelRadiusPx: 26,
-        buttonWidthPx: 44,
-        buttonHeightPx: 58,
-        buttonRadiusPx: 14,
-        itemSpacingPx: 4,
-        charFontSizePt: 15,
-        indexFontSizePt: 7,
+        panelPaddingVPx: 6,
+        panelPaddingHPx: 6,
+        panelSpacingPx: 2,
+        panelRadiusPx: 22,
+        buttonWidthPx: 46,
+        buttonHeightPx: 60,
+        buttonRadiusPx: 16,
+        itemSpacingPx: 0,
+        charFontSizePx: 24,
+        indexFontSizePx: 12,
     });
 
     assert.deepEqual(computePickerMetrics(150), {
         scale: 150,
-        panelPaddingVPx: 18,
-        panelPaddingHPx: 21,
-        panelSpacingPx: 9,
-        panelRadiusPx: 39,
-        buttonWidthPx: 66,
-        buttonHeightPx: 87,
-        buttonRadiusPx: 21,
-        itemSpacingPx: 6,
-        charFontSizePt: 22.5,
-        indexFontSizePt: 10.5,
+        panelPaddingVPx: 9,
+        panelPaddingHPx: 9,
+        panelSpacingPx: 3,
+        panelRadiusPx: 33,
+        buttonWidthPx: 69,
+        buttonHeightPx: 90,
+        buttonRadiusPx: 24,
+        itemSpacingPx: 0,
+        charFontSizePx: 36,
+        indexFontSizePx: 18,
     });
 
     assert.deepEqual(computePickerMetrics(75), {
         scale: 75,
-        panelPaddingVPx: 9,
-        panelPaddingHPx: 11,
-        panelSpacingPx: 5,
-        panelRadiusPx: 20,
-        buttonWidthPx: 33,
-        buttonHeightPx: 44,
-        buttonRadiusPx: 11,
-        itemSpacingPx: 3,
-        charFontSizePt: 11.3,
-        indexFontSizePt: 5.3,
+        panelPaddingVPx: 5,
+        panelPaddingHPx: 5,
+        panelSpacingPx: 2,
+        panelRadiusPx: 17,
+        buttonWidthPx: 35,
+        buttonHeightPx: 45,
+        buttonRadiusPx: 12,
+        itemSpacingPx: 0,
+        charFontSizePx: 18,
+        indexFontSizePx: 9,
     });
 
     assert.deepEqual(computePickerMetrics(10), computePickerMetrics(75));

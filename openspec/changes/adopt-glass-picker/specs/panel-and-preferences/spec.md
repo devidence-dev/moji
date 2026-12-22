@@ -34,4 +34,4 @@ The system SHALL provide a GTK4/Libadwaita preferences window backed by GSetting
 
 #### Scenario: Default values
 - **WHEN** the extension is installed with no prior user configuration
-- **THEN** `selection-style` defaults to `glass`, `picker-scale` to `100`, `picker-translucency` to `80`, `picker-button-opacity` to `28`, `languages` to `[]`, `show-panel-indicator` to `true`, and `hold-delay-ms` to `500`
+- **THEN** `selection-style` defaults to `glass`, `picker-scale` to `100`, `picker-translucency` to `100`, `picker-button-opacity` to `15`, `languages` to `[]`, `show-panel-indicator` to `true`, and `hold-delay-ms` to `500`

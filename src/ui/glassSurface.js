@@ -33,7 +33,7 @@ const RoundedMask = GObject.registerClass(
         _radius = CORNER_RADIUS;
 
         vfunc_build_pipeline() {
-            this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, ROUNDED_MASK_DECLARATIONS, ROUNDED_MASK_CODE, false);
+            this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, ROUNDED_MASK_DECLARATIONS, ROUNDED_MASK_CODE, true);
         }
 
         setRadius(radius) {
@@ -56,6 +56,7 @@ const RoundedMask = GObject.registerClass(
                     ],
                     extent: [actor.width * rs, actor.height * rs],
                     radius: [this._radius * rs],
+                    px: [rs * getDisplayScale()],
                 });
             }
             super.vfunc_paint_target(node, paintContext);

@@ -8,11 +8,11 @@
 ## ADDED Requirements
 
 ### Requirement: Dark glass surface
-The system SHALL draw the picker as a rounded (26 px radius, scaled by `picker-scale`) dark glass surface with a blurred backdrop of the content behind it, a `1px` border of `rgba(255, 255, 255, 0.30)`, and a separate soft shadow, regardless of the system light or dark style. The backdrop blur brightness SHALL be `0.42 × picker-translucency / 80`, where `picker-translucency` is 0–100 and defaults to 80.
+The system SHALL draw the picker as a rounded (22 px radius, scaled by `picker-scale`) dark glass surface with a blurred backdrop of the content behind it, a faint `1px` border of `rgba(255, 255, 255, 0.24)`, refraction of the backdrop near the edge with boosted colour, and a separate soft shadow, regardless of the system light or dark style. The backdrop blur brightness SHALL be `0.55 × picker-translucency / 80`, where `picker-translucency` is 0–100 and defaults to 100.
 
 #### Scenario: Default look
 - **WHEN** the picker opens with default settings
-- **THEN** it is a dark rounded bar with a blurred backdrop, a white 30 % border and a shadow, and its characters are light
+- **THEN** it is a dark rounded bar with a blurred backdrop bent at its edge, a faint border and a shadow, and its characters are light
 
 #### Scenario: Light system style
 - **WHEN** the system uses the light style
@@ -24,7 +24,7 @@ The system SHALL draw the picker as a rounded (26 px radius, scaled by `picker-s
 
 #### Scenario: Popup size
 - **WHEN** `picker-scale` is 75, 100 or 150
-- **THEN** each variant is a 44×58 px button with a 14 px radius at 100 %, scaled by the setting, and its character and number scale with it
+- **THEN** each variant is a 46×60 px button with a 16 px radius at 100 %, scaled by the setting, and its character and number scale with it
 
 ### Requirement: Variant buttons
 The system SHALL show each variant as a rounded vertical button containing its character and, below it, its one-based index number. The selected variant is the only one with a highlight.
@@ -38,7 +38,7 @@ The system SHALL highlight the selected variant according to `selection-style`, 
 
 #### Scenario: Glass highlight (default)
 - **WHEN** `selection-style` is `glass`
-- **THEN** the selected button has a translucent white fill whose alpha is `picker-button-opacity / 100`, a `1px` border of `rgba(255, 255, 255, 0.35)` and white text
+- **THEN** the selected button has a translucent white fill whose strength follows `picker-button-opacity / 100`, a `2px` border of `rgba(255, 255, 255, 0.4)`, a top-to-bottom fill and white text
 
 #### Scenario: Moji gradient highlight
 - **WHEN** `selection-style` is `moji-gradient`
@@ -57,7 +57,7 @@ The system SHALL highlight the selected variant according to `selection-style`, 
 - **THEN** the picker uses `glass`
 
 ### Requirement: Button highlight setting
-The system SHALL use `picker-button-opacity` (0–100, default 28) to set the strength of the selected highlight in all four styles. At 28 each style SHALL show its designed strength; lower values SHALL fade it and 100 SHALL make it solid.
+The system SHALL use `picker-button-opacity` (0–100, default 15) to set the strength of the selected highlight in all four styles. At 28 each style SHALL show its designed strength; lower values SHALL fade it and 100 SHALL make it solid.
 
 #### Scenario: Button highlight at default
 - **WHEN** `picker-button-opacity` is 28

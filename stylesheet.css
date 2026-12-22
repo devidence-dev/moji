@@ -2,13 +2,13 @@
 /* Scoped Vidrio dark-glass styles for the Moji accent picker overlay. */
 
 .moji-glass-shadow {
-    border-radius: 26px;
+    border-radius: 22px;
     background-color: rgba(3, 2, 1, 0);
     box-shadow: 0 10px 26px 0 rgba(0, 0, 0, 0.42);
 }
 
 .moji-glass {
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.24);
     background-gradient-direction: vertical;
     background-gradient-start: rgba(255, 255, 255, 0.12);
     background-gradient-end: rgba(20, 10, 30, 0.12);
@@ -21,21 +21,20 @@
 }
 
 .moji-picker-btn {
-    border: 1px solid transparent;
-    color: #ffffff;
+    border: 2px solid transparent;
+    color: rgba(255, 255, 255, 0.84);
 }
 
 .moji-picker-char {
-    font-size: 15pt;
-    font-weight: bold;
-    color: #ffffff;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    font-size: 24px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.84);
 }
 
 .moji-picker-index {
-    font-size: 7pt;
-    color: rgba(255, 255, 255, 0.9);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.86);
 }
 
 .moji-picker-high-contrast .moji-picker-char {
@@ -47,31 +46,24 @@
 }
 
 .moji-glass.moji-selection-glass .moji-picker-btn-selected {
-    border: 1px solid rgba(255, 255, 255, 0.35);
+    border: 2px solid rgba(255, 255, 255, 0.4);
     color: #ffffff;
 }
 
-.moji-glass.moji-selection-glass .moji-picker-btn-selected .moji-picker-char {
+.moji-glass.moji-selection-glass .moji-picker-btn-selected .moji-picker-char,
+.moji-glass.moji-selection-glass .moji-picker-btn-selected .moji-picker-index,
+.moji-glass.moji-selection-gradient .moji-picker-btn-selected .moji-picker-char,
+.moji-glass.moji-selection-gradient .moji-picker-btn-selected .moji-picker-index {
     color: #ffffff;
-}
-
-.moji-glass.moji-selection-glass .moji-picker-btn-selected .moji-picker-index {
-    color: rgba(255, 255, 255, 0.92);
 }
 
 .moji-glass.moji-selection-gradient .moji-picker-btn-selected {
+    border: 2px solid rgba(255, 255, 255, 0.4);
     color: #ffffff;
-}
-
-.moji-glass.moji-selection-gradient .moji-picker-btn-selected .moji-picker-char {
-    color: #ffffff;
-}
-
-.moji-glass.moji-selection-gradient .moji-picker-btn-selected .moji-picker-index {
-    color: rgba(255, 255, 255, 0.92);
 }
 
 .moji-glass.moji-selection-monochrome .moji-picker-btn-selected {
+    border: 2px solid rgba(255, 255, 255, 0.4);
     color: #1c1c1e;
 }
 
@@ -81,6 +73,7 @@
 }
 
 .moji-glass.moji-selection-system-accent .moji-picker-btn-selected {
+    border: 2px solid rgba(255, 255, 255, 0.4);
     background-color: -st-accent-color;
     color: -st-accent-fg-color;
 }
@@ -92,21 +85,20 @@
 
 .moji-glass.moji-picker-high-contrast.moji-selection-glass .moji-picker-btn-selected {
     background-color: #ffffff;
-    border: 1px solid #ffffff;
+    border: 2px solid #ffffff;
     color: #111111;
 }
 
 .moji-glass.moji-picker-high-contrast.moji-selection-glass .moji-picker-btn-selected .moji-picker-char,
 .moji-glass.moji-picker-high-contrast.moji-selection-glass .moji-picker-btn-selected .moji-picker-index {
     color: #111111;
-    text-shadow: none;
 }
 
 .moji-glass.moji-picker-high-contrast.moji-selection-gradient .moji-picker-btn-selected {
     background-gradient-direction: horizontal;
     background-gradient-start: #13d9e5;
     background-gradient-end: #164fef;
-    border: 1px solid #ffffff;
+    border: 2px solid #ffffff;
     color: #ffffff;
 }
 
@@ -123,7 +115,6 @@
 .moji-glass.moji-picker-high-contrast.moji-selection-monochrome .moji-picker-btn-selected .moji-picker-char,
 .moji-glass.moji-picker-high-contrast.moji-selection-monochrome .moji-picker-btn-selected .moji-picker-index {
     color: #111111;
-    text-shadow: none;
 }
 
 .moji-glass.moji-picker-high-contrast.moji-selection-system-accent .moji-picker-btn-selected {
@@ -141,5 +132,4 @@
 .moji-glass.moji-selection-monochrome .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-char,
 .moji-glass.moji-selection-monochrome .moji-picker-btn-selected.moji-picker-btn-dark-text .moji-picker-index {
     color: #1c1c1e;
-    text-shadow: none;
 }
