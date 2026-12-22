@@ -1,4 +1,4 @@
-import { CORNER_RADIUS, GLASS_HIGHLIGHT, PICKER_SIZES } from '../ui/tokens.js';
+import { CORNER_RADIUS, GLASS_HIGHLIGHT, PICKER_SIZES } from './tokens.js';
 
 export const DEFAULT_SELECTION_STYLE = 'glass';
 
@@ -6,7 +6,7 @@ export const DEFAULT_PICKER_SCALE = 100;
 export const MIN_PICKER_SCALE = 75;
 export const MAX_PICKER_SCALE = 150;
 
-export const DEFAULT_PICKER_TRANSLUCENCY = 100;
+export const DEFAULT_PICKER_TRANSLUCENCY = 80;
 export const MIN_PICKER_TRANSLUCENCY = 0;
 export const MAX_PICKER_TRANSLUCENCY = 100;
 
@@ -15,7 +15,7 @@ export const MIN_PICKER_BUTTON_OPACITY = 0;
 export const MAX_PICKER_BUTTON_OPACITY = 100;
 
 // Slider reference points: what a given slider value looks like, independent of the defaults.
-export const GLASS_REFERENCE_BRIGHTNESS = 0.55;
+export const GLASS_REFERENCE_BRIGHTNESS = 0.8;
 const REFERENCE_TRANSLUCENCY = 80;
 const REFERENCE_BUTTON_OPACITY = 28;
 
@@ -118,8 +118,8 @@ export function resolvePickerButtonOpacity(opacity) {
 }
 
 /**
- * Maps picker-translucency (0..100, default 100) to Shell.BlurEffect brightness.
- * At 80, brightness is 0.55 (clearer than mirx's 0.42 so the glass shows what is behind it).
+ * Maps picker-translucency (0..100, default 80) to Shell.BlurEffect brightness.
+ * At the default 80, brightness is 0.8; 100 leaves the backdrop undimmed (the shader caps bright ones).
  *
  * @param {number | null | undefined} [translucency]
  * @returns {number}

@@ -233,134 +233,148 @@ function createLanguagesGroup(settings) {
     return { group, signalId };
 }
 
+function createGeneralPage(settings) {
+    const page = new Adw.PreferencesPage({
+        title: 'General',
+        icon_name: 'preferences-system-symbolic',
+    });
+    const generalGroup = new Adw.PreferencesGroup({
+        title: 'General',
+    });
+    const holdDelayRow = createSliderRow(settings, {
+        key: HOLD_DELAY_MS_KEY,
+        title: 'Hold delay',
+        subtitle: 'Time a key must be held before the picker opens',
+        min: MIN_HOLD_DELAY_MS,
+        max: MAX_HOLD_DELAY_MS,
+        defaultValue: DEFAULT_HOLD_DELAY_MS,
+        step: 25,
+        detent: 20,
+        unit: ' ms',
+        widthChars: 7,
+        resolve: resolveHoldDelayMs,
+    });
+    const indicatorRow = new Adw.SwitchRow({
+        title: 'Show icon in top bar',
+    });
+    settings.bind(SHOW_PANEL_INDICATOR_KEY, indicatorRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+    generalGroup.add(holdDelayRow.row);
+    generalGroup.add(indicatorRow);
+    page.add(generalGroup);
+
+    return { page, signalIds: [holdDelayRow.signalId] };
+}
+
+function createAppearancePage(settings, styleManager) {
+    const page = new Adw.PreferencesPage({
+        title: 'Appearance',
+        icon_name: 'preferences-desktop-appearance-symbolic',
+    });
+    const appearanceGroup = new Adw.PreferencesGroup({
+        title: 'Picker Appearance',
+    });
+    const styleRow = createSelectionStyleRow(settings);
+    const scaleRow = createSliderRow(settings, {
+        key: PICKER_SCALE_KEY,
+        title: 'Popup size',
+        subtitle: 'Scale of the accent picker',
+        min: MIN_PICKER_SCALE,
+        max: MAX_PICKER_SCALE,
+        defaultValue: DEFAULT_PICKER_SCALE,
+        resolve: resolvePickerScale,
+    });
+    const translucencyRow = createSliderRow(settings, {
+        key: PICKER_TRANSLUCENCY_KEY,
+        title: 'Glass translucency',
+        subtitle: 'Backdrop blur brightness of the glass surface',
+        min: MIN_PICKER_TRANSLUCENCY,
+        max: MAX_PICKER_TRANSLUCENCY,
+        defaultValue: DEFAULT_PICKER_TRANSLUCENCY,
+        resolve: resolvePickerTranslucency,
+    });
+    const buttonOpacityRow = createSliderRow(settings, {
+        key: PICKER_BUTTON_OPACITY_KEY,
+        title: 'Button highlight',
+        subtitle: 'Strength of the highlight on the selected character',
+        min: MIN_PICKER_BUTTON_OPACITY,
+        max: MAX_PICKER_BUTTON_OPACITY,
+        defaultValue: DEFAULT_PICKER_BUTTON_OPACITY,
+        resolve: resolvePickerButtonOpacity,
+    });
+
+    appearanceGroup.add(styleRow.row);
+    appearanceGroup.add(scaleRow.row);
+    appearanceGroup.add(translucencyRow.row);
+    appearanceGroup.add(buttonOpacityRow.row);
+
+    const readPreviewState = () => ({
+        selectionStyle: resolveSelectionStyle(settings.get_string(SELECTION_STYLE_KEY)),
+        scale: resolvePickerScale(settings.get_int(PICKER_SCALE_KEY)),
+        translucency: resolvePickerTranslucency(settings.get_int(PICKER_TRANSLUCENCY_KEY)),
+        buttonOpacity: resolvePickerButtonOpacity(settings.get_int(PICKER_BUTTON_OPACITY_KEY)),
+        highContrast: Boolean(styleManager.high_contrast),
+        accentRgb: readAccentRgb(styleManager),
+    });
+    const preview = createPickerPreview(readPreviewState());
+    const previewGroup = new Adw.PreferencesGroup({ title: 'Preview' });
+    previewGroup.add(preview.actor);
+
+    page.add(appearanceGroup);
+    page.add(previewGroup);
+
+    const updatePreview = () => {
+        preview.update(readPreviewState());
+    };
+
+    const signalIds = [
+        styleRow.signalId,
+        scaleRow.signalId,
+        translucencyRow.signalId,
+        buttonOpacityRow.signalId,
+        settings.connect(`changed::${SELECTION_STYLE_KEY}`, updatePreview),
+        settings.connect(`changed::${PICKER_SCALE_KEY}`, updatePreview),
+        settings.connect(`changed::${PICKER_TRANSLUCENCY_KEY}`, updatePreview),
+        settings.connect(`changed::${PICKER_BUTTON_OPACITY_KEY}`, updatePreview),
+    ];
+
+    const styleSignalIds = [
+        styleManager.connect('notify::high-contrast', updatePreview),
+        styleManager.connect('notify::accent-color', updatePreview),
+    ];
+
+    return { page, signalIds, styleSignalIds };
+}
+
+function createLanguagesPage(settings) {
+    const page = new Adw.PreferencesPage({
+        title: 'Languages',
+        icon_name: 'preferences-desktop-locale-symbolic',
+    });
+    const languages = createLanguagesGroup(settings);
+    page.add(languages.group);
+
+    return { page, signalIds: [languages.signalId] };
+}
+
 export default class MojiPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         const styleManager = Adw.StyleManager.get_default();
         window.set_default_size(680, 720);
 
-        const generalPage = new Adw.PreferencesPage({
-            title: 'General',
-            icon_name: 'preferences-system-symbolic',
-        });
-        const generalGroup = new Adw.PreferencesGroup({
-            title: 'General',
-        });
-        const holdDelayRow = createSliderRow(settings, {
-            key: HOLD_DELAY_MS_KEY,
-            title: 'Hold delay',
-            subtitle: 'Time a key must be held before the picker opens',
-            min: MIN_HOLD_DELAY_MS,
-            max: MAX_HOLD_DELAY_MS,
-            defaultValue: DEFAULT_HOLD_DELAY_MS,
-            step: 25,
-            detent: 20,
-            unit: ' ms',
-            widthChars: 7,
-            resolve: resolveHoldDelayMs,
-        });
-        const indicatorRow = new Adw.SwitchRow({
-            title: 'Show icon in top bar',
-        });
-        settings.bind(SHOW_PANEL_INDICATOR_KEY, indicatorRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        generalGroup.add(holdDelayRow.row);
-        generalGroup.add(indicatorRow);
-        generalPage.add(generalGroup);
+        const general = createGeneralPage(settings);
+        const appearance = createAppearancePage(settings, styleManager);
+        const languages = createLanguagesPage(settings);
 
-        const appearancePage = new Adw.PreferencesPage({
-            title: 'Appearance',
-            icon_name: 'preferences-desktop-appearance-symbolic',
-        });
-        const appearanceGroup = new Adw.PreferencesGroup({
-            title: 'Picker Appearance',
-        });
-        const styleRow = createSelectionStyleRow(settings);
-        const scaleRow = createSliderRow(settings, {
-            key: PICKER_SCALE_KEY,
-            title: 'Popup size',
-            subtitle: 'Scale of the accent picker',
-            min: MIN_PICKER_SCALE,
-            max: MAX_PICKER_SCALE,
-            defaultValue: DEFAULT_PICKER_SCALE,
-            resolve: resolvePickerScale,
-        });
-        const translucencyRow = createSliderRow(settings, {
-            key: PICKER_TRANSLUCENCY_KEY,
-            title: 'Glass translucency',
-            subtitle: 'Backdrop blur brightness of the glass surface',
-            min: MIN_PICKER_TRANSLUCENCY,
-            max: MAX_PICKER_TRANSLUCENCY,
-            defaultValue: DEFAULT_PICKER_TRANSLUCENCY,
-            resolve: resolvePickerTranslucency,
-        });
-        const buttonOpacityRow = createSliderRow(settings, {
-            key: PICKER_BUTTON_OPACITY_KEY,
-            title: 'Button highlight',
-            subtitle: 'Strength of the highlight on the selected character',
-            min: MIN_PICKER_BUTTON_OPACITY,
-            max: MAX_PICKER_BUTTON_OPACITY,
-            defaultValue: DEFAULT_PICKER_BUTTON_OPACITY,
-            resolve: resolvePickerButtonOpacity,
-        });
-
-        appearanceGroup.add(styleRow.row);
-        appearanceGroup.add(scaleRow.row);
-        appearanceGroup.add(translucencyRow.row);
-        appearanceGroup.add(buttonOpacityRow.row);
-
-        const readPreviewState = () => ({
-            selectionStyle: resolveSelectionStyle(settings.get_string(SELECTION_STYLE_KEY)),
-            scale: resolvePickerScale(settings.get_int(PICKER_SCALE_KEY)),
-            translucency: resolvePickerTranslucency(settings.get_int(PICKER_TRANSLUCENCY_KEY)),
-            buttonOpacity: resolvePickerButtonOpacity(settings.get_int(PICKER_BUTTON_OPACITY_KEY)),
-            highContrast: Boolean(styleManager.high_contrast),
-            accentRgb: readAccentRgb(styleManager),
-        });
-        const preview = createPickerPreview(readPreviewState());
-        const previewGroup = new Adw.PreferencesGroup({ title: 'Preview' });
-        previewGroup.add(preview.actor);
-
-        appearancePage.add(appearanceGroup);
-        appearancePage.add(previewGroup);
-
-        const languagesPage = new Adw.PreferencesPage({
-            title: 'Languages',
-            icon_name: 'preferences-desktop-locale-symbolic',
-        });
-        const languages = createLanguagesGroup(settings);
-        languagesPage.add(languages.group);
-
-        window.add(generalPage);
-        window.add(appearancePage);
-        window.add(languagesPage);
-
-        const updatePreview = () => {
-            preview.update(readPreviewState());
-        };
-
-        const settingsSignalIds = [
-            styleRow.signalId,
-            scaleRow.signalId,
-            translucencyRow.signalId,
-            buttonOpacityRow.signalId,
-            holdDelayRow.signalId,
-            languages.signalId,
-            settings.connect(`changed::${SELECTION_STYLE_KEY}`, updatePreview),
-            settings.connect(`changed::${PICKER_SCALE_KEY}`, updatePreview),
-            settings.connect(`changed::${PICKER_TRANSLUCENCY_KEY}`, updatePreview),
-            settings.connect(`changed::${PICKER_BUTTON_OPACITY_KEY}`, updatePreview),
-        ];
-
-        const styleSignalIds = [
-            styleManager.connect('notify::high-contrast', updatePreview),
-            styleManager.connect('notify::accent-color', updatePreview),
-        ];
+        window.add(general.page);
+        window.add(appearance.page);
+        window.add(languages.page);
 
         window.connect('close-request', () => {
-            for (const signalId of settingsSignalIds) {
+            for (const signalId of [...general.signalIds, ...appearance.signalIds, ...languages.signalIds]) {
                 settings.disconnect(signalId);
             }
-            for (const signalId of styleSignalIds) {
+            for (const signalId of appearance.styleSignalIds) {
                 styleManager.disconnect(signalId);
             }
             return false;

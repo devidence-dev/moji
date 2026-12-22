@@ -27,7 +27,7 @@ Targets **GNOME Shell 50 on Wayland**, tested on Ubuntu 26.04 LTS (GNOME Shell 5
 - 🍎 **macOS-style variants** for vowels, consonants and punctuation, upper and lower case, most common first, at most 9 per key.
 - 🌍 **Language priority**: choose Spanish, French, German, Portuguese, Italian or Catalan and their accents come first (`a` then `1` gives `á` in Spanish). With none chosen, Moji follows your system language.
 - 🔢 **Pick fast**: number keys `1`–`9`, or `Left`/`Right` and `Enter`/`Space`. `Esc` types the plain character.
-- 🪟 **Dark glass popup** (Vidrio look, shared with [mirx](https://github.com/devidence-dev/mirx)): always dark blurred glass with a rounded mask, soft shadow, and rounded vertical variant buttons. High contrast switches to an opaque surface with a solid border. It never takes focus.
+- 🪟 **Glass popup** (Vidrio look, started from [mirx](https://github.com/devidence-dev/mirx) and now lighter on purpose): blurred glass with a capped, lifted backdrop, a rounded mask, white edge light on the top and bottom, a dark line on the sides, soft shadow, and rounded vertical variant buttons. High contrast switches to an opaque surface with a solid border. It never takes focus.
 - 🎛️ **Preferences** with a live Cairo preview: General (hold delay, top-bar icon switch), Appearance (highlight style, popup size, glass translucency, button highlight), Languages.
 - 🔒 **Safe by default**: it ignores password fields, fields marked sensitive, terminals, the lock screen and non-`xkb` input sources.
 - 🧹 **Clean**: no network, no history, no typed text stored. Disabling the extension restores normal typing.
@@ -97,7 +97,7 @@ Choose **Preferences** from the top bar icon menu, or run `gnome-extensions pref
 | General    | Show icon in top bar | On            | Show or hide the top-bar icon                           |
 | Appearance | Selection highlight  | Glass         | Glass, Moji gradient, Monochrome or System accent       |
 | Appearance | Popup size           | 100%          | 75–150%; scales the buttons, spacing and corner radius  |
-| Appearance | Glass translucency   | 100%          | 0–100%; blur brightness (`0.55 × value / 80`)           |
+| Appearance | Glass translucency   | 80%           | 0–100%; blur brightness (`0.8 × value / 80`)            |
 | Appearance | Button highlight     | 15%           | 0–100%; strength of the selected highlight, all styles  |
 | Languages  | Languages            | System locale | Español, Français, Deutsch, Português, Italiano, Català |
 
@@ -107,7 +107,7 @@ When several languages use the same key, the one higher in the list comes first.
 
 ## ⚠️ Known limits
 
-- **Always dark glass**: the picker uses mirx's Vidrio dark glass look regardless of whether the system uses light or dark mode. There is no light style.
+- **Always dark glass**: the picker uses its own lighter Vidrio glass look, started from mirx's, regardless of whether the system uses light or dark mode. There is no light style.
 - **Live blur backdrop**: blur uses per-actor `Clutter.Clone` copies of visible `global.window_group` descendants behind a padding-corrected `RoundedMask` shader (the verified spike variant). The clone list is built when the picker opens, so windows created, restacked, shown or hidden while it stays open are not reflected until the next open. `top_window_group` (menus, popups) is not included in the blur.
 - **Preview approximation**: the Preferences preview is rendered with Cairo in the GTK4 process and cannot blur the desktop; it approximates the glass surface over a synthetic wallpaper.
 - **Terminals**: fields with the terminal content purpose are bypassed, because terminals do not mark password prompts (for example `sudo`) and the picker would reveal the held letter.
@@ -151,7 +151,7 @@ Every push and pull request is validated by CI, using the reusable `ci-gnome-ext
 
 ## Part of the devidence suite
 
-Moji shares its dark-glass "Vidrio" look and OpenSpec workflow with [mirx](https://github.com/devidence-dev/mirx), a GNOME Shell screenshot and annotation extension. Both extensions are packaged independently and use separate GType prefixes so they can run side by side in the same `gnome-shell` process.
+Moji started from the dark-glass "Vidrio" look of [mirx](https://github.com/devidence-dev/mirx), and shares its OpenSpec workflow; its glass is now lighter on purpose, so the two no longer match exactly. mirx is a GNOME Shell screenshot and annotation extension. Both extensions are packaged independently and use separate GType prefixes so they can run side by side in the same `gnome-shell` process.
 
 ## 📜 License
 

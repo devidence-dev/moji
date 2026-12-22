@@ -11,7 +11,8 @@
       "!**/.claude",
       "!**/.gir",
       "!**/package-lock.json",
-      "!**/lcov.info"
+      "!**/lcov.info",
+      "!**/temp"
     ]
   },
   "formatter": {

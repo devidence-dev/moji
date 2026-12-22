@@ -11,11 +11,12 @@ const REQUIRED_INPUT_SOURCE_TYPE = 'xkb';
 
 /**
  * Reports whether the current input context is eligible for accent-key interception.
- * Any missing, sensitive, locked, unfocused, non-xkb, or unknown value returns false.
+ * Any missing, sensitive, locked, unfocused, composing, non-xkb, or unknown value returns false.
  *
  * @param {{
  *   hasFocus?: boolean,
  *   sessionLocked?: boolean,
+ *   composing?: boolean,
  *   inputSourceType?: string | null,
  *   contentPurpose?: string | null,
  *   contentHints?: { hiddenText?: boolean, sensitiveData?: boolean } | null,
@@ -26,6 +27,8 @@ export function isEligibleContext(context) {
     if (!context || typeof context !== 'object') return false;
     if (context.hasFocus !== true) return false;
     if (context.sessionLocked !== false) return false;
+    // A dead key or Compose preedit is open (composing must be exactly false to pass).
+    if (context.composing !== false) return false;
     if (context.inputSourceType !== REQUIRED_INPUT_SOURCE_TYPE) return false;
     if (typeof context.contentPurpose !== 'string' || !ALLOWED_CONTENT_PURPOSES.has(context.contentPurpose)) {
         return false;

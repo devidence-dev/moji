@@ -179,6 +179,7 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
         {
             hasFocus: true,
             sessionLocked: false,
+            composing: false,
             inputSourceType: 'xkb',
             rawPurpose: PURPOSE.EMAIL,
             rawHints: HINTS.SPELLCHECK,
@@ -194,6 +195,7 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: true,
                     sessionLocked: 'false',
+                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.NORMAL,
                     rawHints: HINTS.NONE,
@@ -209,6 +211,7 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: false,
                     sessionLocked: false,
+                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.NORMAL,
                     rawHints: HINTS.NONE,
@@ -224,6 +227,7 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: true,
                     sessionLocked: false,
+                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.PASSWORD,
                     rawHints: HINTS.NONE,
@@ -239,6 +243,7 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
                 {
                     hasFocus: true,
                     sessionLocked: false,
+                    composing: false,
                     inputSourceType: 'xkb',
                     rawPurpose: PURPOSE.NORMAL,
                     rawHints: HINTS.HIDDEN_TEXT,
@@ -248,6 +253,24 @@ test('buildEligibilityContext builds eligible and fail-closed contexts from raw 
         ),
         false,
     );
+});
+
+test('buildEligibilityContext passes composing through as boolean and fails closed when missing', () => {
+    const base = {
+        hasFocus: true,
+        sessionLocked: false,
+        inputSourceType: 'xkb',
+        rawPurpose: PURPOSE.NORMAL,
+        rawHints: HINTS.NONE,
+    };
+    assert.equal(buildEligibilityContext({ ...base, composing: true }, CONTEXT_MAPPINGS).composing, true);
+    assert.equal(buildEligibilityContext({ ...base, composing: false }, CONTEXT_MAPPINGS).composing, false);
+    assert.equal(buildEligibilityContext({ ...base, composing: 'true' }, CONTEXT_MAPPINGS).composing, undefined);
+    assert.equal(buildEligibilityContext(base, CONTEXT_MAPPINGS).composing, undefined);
+    assert.equal(buildEligibilityContext(null, CONTEXT_MAPPINGS).composing, undefined);
+
+    assert.equal(isEligibleContext(buildEligibilityContext({ ...base, composing: true }, CONTEXT_MAPPINGS)), false);
+    assert.equal(isEligibleContext(buildEligibilityContext(base, CONTEXT_MAPPINGS)), false);
 });
 
 test('normalizeCursorRect supports Graphene.Rect and flat shapes and rejects invalid rects', () => {

@@ -8,7 +8,7 @@ T = '/tmp/moji-test'
 EXT = sys.argv[1]            # 'on' | 'off'
 LANGS = sys.argv[2] if len(sys.argv) > 2 else ''   # optional, e.g. 'es' or 'es,pt'
 KEY = dict(a=30, e=18, u=22, n=49, b=48, one=2, two=3, enter=28, esc=1, left=105, right=106,
-           space=57, shift=42, ctrl=29, x=45)
+           space=57, shift=42, ctrl=29, x=45, apos=40)
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 def call(dest, path, iface, method, args=None, sig=None):
     return bus.call_sync(dest, path, iface, method, args, None, Gio.DBusCallFlags.NONE, 5000, None)
@@ -18,7 +18,9 @@ def gs(*a): subprocess.run(['gsettings', *a], check=True)
 gs('set', 'org.gnome.shell', 'enabled-extensions', "['moji@devidence.dev']" if EXT == 'on' else '[]')
 gs('set', 'org.gnome.shell', 'disable-user-extensions', 'false')
 gs('set', 'org.gnome.shell', 'welcome-dialog-last-shown-version', "'999'")
-gs('set', 'org.gnome.desktop.input-sources', 'sources', "[('xkb','us')]")
+# us+intl makes the apostrophe key a dead acute (dead key check); the other runs stay on plain us.
+LAYOUT = 'us+intl' if EXT == 'on' and not LANGS else 'us'
+gs('set', 'org.gnome.desktop.input-sources', 'sources', f"[('xkb','{LAYOUT}')]")
 if EXT == 'on' and LANGS:
     if not re.fullmatch(r'[A-Za-z]{2,3}(-[A-Za-z0-9]+)?(,[A-Za-z]{2,3}(-[A-Za-z0-9]+)?)*', LANGS):
         sys.exit(f'bad LANGS {LANGS!r}')
@@ -90,6 +92,7 @@ try:
             ('hold n, 1 while held', t_hold_digit_while_held, 'ñ'),
             ('hold u, right, enter', t_right_enter, 'ü'),
             ('hold e, esc', t_esc, 'e'),
+            ('dead acute, a (us+intl)', lambda: (tap('apos'), tap('a')), 'á'),
         ])
         run_app('terminal', [('terminal: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])
         run_app('password', [('password: hold u repeats, no picker', lambda: hold_release('u', 1.2), lambda g: len(g) > 3 and set(g) == {'u'})])

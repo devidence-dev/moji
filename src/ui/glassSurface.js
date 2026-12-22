@@ -10,7 +10,7 @@ import St from 'gi://St';
 import { glassBrightness } from '../core/appearance.js';
 import { collectBackdropActors } from '../core/backdrop.js';
 import { ROUNDED_MASK_CODE, ROUNDED_MASK_DECLARATIONS } from './shaders.js';
-import { BLUR_RADIUS, CORNER_RADIUS } from './tokens.js';
+import { BLUR_RADIUS, CORNER_RADIUS } from '../core/tokens.js';
 
 const BLUR_EFFECT_NAME = 'moji-glass-blur';
 
@@ -31,6 +31,7 @@ const RoundedMask = GObject.registerClass(
     { GTypeName: 'MojiRoundedMask' },
     class MojiRoundedMask extends Shell.GLSLEffect {
         _radius = CORNER_RADIUS;
+        _dim = 1;
 
         vfunc_build_pipeline() {
             this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, ROUNDED_MASK_DECLARATIONS, ROUNDED_MASK_CODE, true);
@@ -39,6 +40,12 @@ const RoundedMask = GObject.registerClass(
         setRadius(radius) {
             if (this._radius === radius) return;
             this._radius = radius;
+            this.queue_repaint();
+        }
+
+        setDim(dim) {
+            if (this._dim === dim) return;
+            this._dim = dim;
             this.queue_repaint();
         }
 
@@ -57,6 +64,7 @@ const RoundedMask = GObject.registerClass(
                     extent: [actor.width * rs, actor.height * rs],
                     radius: [this._radius * rs],
                     px: [rs * getDisplayScale()],
+                    dim: [this._dim],
                 });
             }
             super.vfunc_paint_target(node, paintContext);
@@ -100,6 +108,10 @@ const RoundedClip = GObject.registerClass(
                 }),
             );
             this._mask.setRadius(Math.min(this._radius, w / 2, h / 2));
+        }
+
+        setDim(dim) {
+            this._mask.setDim(dim);
         }
     },
 );
@@ -204,9 +216,14 @@ export const GlassSurface = GObject.registerClass(
 
         setTranslucency(value) {
             this._translucency = value;
-            if (this._blur) {
-                this._blur.brightness = glassBrightness(value);
-            }
+            this._applyBrightness();
+        }
+
+        // The blur dims the backdrop by brightness; the mask divides it back out, so both use one value.
+        _applyBrightness() {
+            const brightness = glassBrightness(this._translucency);
+            this._clip?.setDim(brightness);
+            if (this._blur) this._blur.brightness = brightness;
         }
 
         setGlassEnabled(enabled) {
@@ -246,13 +263,9 @@ export const GlassSurface = GObject.registerClass(
             this._blurBox.destroy_all_children();
         }
 
-        sync(originX, originY) {
+        sync() {
             if (this._cloneConstraints.length === 0) return;
-            let x = originX;
-            let y = originY;
-            if (!Number.isFinite(x) || !Number.isFinite(y)) {
-                [x, y] = this.get_transformed_position();
-            }
+            const [x, y] = this.get_transformed_position();
             if (!Number.isFinite(x) || !Number.isFinite(y)) return;
             const dx = this._pad - x;
             const dy = this._pad - y;
@@ -263,10 +276,8 @@ export const GlassSurface = GObject.registerClass(
         }
 
         _ensureBlur() {
-            if (this._blur) {
-                this._blur.brightness = glassBrightness(this._translucency);
-                return;
-            }
+            this._applyBrightness();
+            if (this._blur) return;
             const displayScale = getDisplayScale();
             this._blur = new Shell.BlurEffect({
                 mode: Shell.BlurMode.ACTOR,

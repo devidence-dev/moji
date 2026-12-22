@@ -13,7 +13,7 @@ import {
 } from '../core/appearance.js';
 import { computePickerPosition } from '../core/placement.js';
 import { GlassSurface } from './glassSurface.js';
-import { GLASS_HIGHLIGHT, MOJI_BLUE, MOJI_CYAN, MONO_FILL, SELECTED_BORDER_PX, WHITE_RGB } from './tokens.js';
+import { GLASS_HIGHLIGHT, MOJI_BLUE, MOJI_CYAN, MONO_FILL, SELECTED_BORDER_PX, WHITE_RGB } from '../core/tokens.js';
 
 const PANEL_STYLE_CLASS = 'moji-glass';
 const HIGH_CONTRAST_STYLE_CLASS = 'moji-picker-high-contrast';
